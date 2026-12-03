@@ -11,6 +11,11 @@ on:
         description: Tag to cut, vX.Y.Z; defaults to the next minor of the latest tag
         required: false
         type: string
+      published:
+        description: Publish the released tag to SDKMAN, mise and JBang alone, building and deploying nothing
+        required: false
+        type: boolean
+        default: false
 
 # Fetch Maven Central from its Google Cloud mirror, which spares the runners Central's rate limit,
 # and from Central itself for what the mirror has not synced yet: a remote is asked only where
@@ -30,13 +35,18 @@ jobs:
         with:
           fetch-depth: 0
           fetch-tags: true
-          ref: ${{ inputs.sha || github.sha }}
+          ref: ${{ inputs.published && inputs.tag || inputs.sha || github.sha }}
 
       - name: Resolve release version
         id: version
         env:
           TAG: ${{ inputs.tag }}
+          PUBLISHED: ${{ inputs.published }}
         run: |
+          if [ "$PUBLISHED" = "true" ] && [ -z "$TAG" ]; then
+            echo "Publishing a released tag needs the tag: pass vX.Y.Z." >&2
+            exit 1
+          fi
           if [ -n "$TAG" ]; then
             VERSION="$(printf '%s' "$TAG" | sed -nE 's/^v?([0-9]+\.[0-9]+\.[0-9]+)$/\1/p')"
             if [ -z "$VERSION" ]; then
@@ -57,12 +67,14 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK 25
+        if: ${{ !inputs.published }}
         uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
         with:
           distribution: temurin
           java-version: '25'
 
       - name: Build and stage artifacts
+        if: ${{ !inputs.published }}
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
@@ -76,6 +88,7 @@ jobs:
                build/jenesis/Make.java stage
 
       - name: Package SDKMAN archives
+        if: ${{ !inputs.published }}
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
@@ -94,6 +107,7 @@ jobs:
           done
 
       - name: Tag the released commit
+        if: ${{ !inputs.published }}
         env:
           TAG: v${{ steps.version.outputs.version }}
         run: |
@@ -103,6 +117,7 @@ jobs:
           fi
 
       - name: JReleaser deploy
+        if: ${{ !inputs.published }}
         env:
           JRELEASER_PROJECT_VERSION: ${{ steps.version.outputs.version }}
           JRELEASER_REPRODUCIBLE: "true"
@@ -119,6 +134,16 @@ jobs:
             https://github.com/jreleaser/jreleaser/releases/download/v1.26.0/jreleaser-tool-provider-1.26.0.jar
           echo "e601850b1da17b36848953c4c45671b8108b25ba94ee8b35caf37cd656e40639  ${RUNNER_TEMP}/jreleaser.jar" | sha256sum -c -
           java -jar "${RUNNER_TEMP}/jreleaser.jar" full-release
+
+      - name: Download the released archives
+        if: ${{ inputs.published }}
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p sdk
+          gh release download "v${VERSION}" --dir sdk --clobber \
+            --pattern "jenesis-${VERSION}.zip" --pattern "jpx-${VERSION}.zip"
 
       - name: Publish the SDKMAN candidates
         env:
@@ -151,7 +176,7 @@ jobs:
                       --arg url "${DOWNLOAD}" \
                       --arg sha256sum "$(sha256sum "sdk/${CANDIDATE}-${VERSION}.zip" | cut -d' ' -f1)" \
                       '{candidate: $candidate, version: $version, platform: "UNIVERSAL", visible: true,
-                        url: $url, sha256sum: $sha256sum, tags: ["lts", "latest"]}')"
+                        url: $url, sha256sum: $sha256sum, tags: ["stable", "latest"]}')"
           done
 
       - name: Publish the jenesis packslip for mise
@@ -195,7 +220,7 @@ jobs:
           git push origin HEAD:main
 
       - name: Upload JReleaser logs
-        if: always()
+        if: ${{ always() && !inputs.published }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: jreleaser-logs
