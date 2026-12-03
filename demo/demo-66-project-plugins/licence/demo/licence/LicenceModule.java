@@ -29,7 +29,7 @@ public class LicenceModule implements BuildExecutorModule {
                 throw new IllegalStateException("legal/HEADER.txt does not name the " + name
                         + " - the project is released under it, so its header must say so");
             }
-            return CompletableFuture.completedStage(new BuildStepResult(true));
+            return CompletableFuture.completedStage(new BuildStepResult());
         }
     }
 }

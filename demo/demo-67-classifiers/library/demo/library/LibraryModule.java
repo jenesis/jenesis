@@ -25,7 +25,7 @@ public class LibraryModule implements BuildExecutorModule {
                 throws IOException {
             Path folder = Files.createDirectories(context.next().resolve("library").resolve(platform));
             Files.writeString(folder.resolve("library.txt"), "a library a plugin built for " + platform);
-            return CompletableFuture.completedStage(new BuildStepResult(true));
+            return CompletableFuture.completedStage(new BuildStepResult());
         }
     }
 }

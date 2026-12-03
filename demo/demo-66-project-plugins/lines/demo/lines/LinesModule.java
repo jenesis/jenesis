@@ -45,7 +45,7 @@ public class LinesModule implements BuildExecutorModule {
                 }
             }
             Files.write(context.next().resolve(file), counted.entrySet().stream().map(entry -> entry.getValue() + " " + entry.getKey()).toList());
-            return CompletableFuture.completedStage(new BuildStepResult(true));
+            return CompletableFuture.completedStage(new BuildStepResult());
         }
     }
 }
