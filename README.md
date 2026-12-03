@@ -279,7 +279,7 @@ signature and its own `.sha256`, so the `maven` template that
 `https://jenesis.build/.well-known/java-repository.properties` publishes can name the release as the artifact's
 location; GitHub adds the source code itself. `project.properties` carries the POM metadata that a module declaration cannot express. A further step publishes both archives to SDKMAN itself, against the vendor API at
 `state.sdkman.io`: it logs in with `SDKMAN_EMAIL` and `SDKMAN_PASSWORD` for a ten-minute token, then posts
-each candidate with its download URL, its SHA-256 and the `lts` and `latest` tags that make it the version
+each candidate with its download URL, its SHA-256 and the `stable` and `latest` tags that make it the version
 `sdk install` resolves. The token expires quickly and the archives must already be attached to the release,
 so the step runs after JReleaser, never before it.
 
@@ -314,6 +314,11 @@ records what such a coordinate resolved to and never asks Maven Central again un
 an alias that floats would keep each user on the release of their first run, while a catalog that names the
 release reaches them when JBang next fetches it. `LATEST` and a range also pick a snapshot or a pre-release
 where a repository lists one.
+
+A release whose SDKMAN, mise or JBang step failed after JReleaser published it is finished by running the
+workflow again with its `tag` and `published` checked: that run builds, tags and deploys nothing, downloads both
+archives from the GitHub release and runs those steps alone, from `release.yml` as before, so mise sees the same
+signer.
 
 Credentials never enter the build: it stops at the unsigned, validated bundle.
 
