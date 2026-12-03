@@ -34,7 +34,7 @@ public class GreetingModule implements BuildExecutorModule {
                         public static final String TEXT = %s;
                     }
                     """.formatted(JSONObject.quote(greeting)));
-            return CompletableFuture.completedStage(new BuildStepResult(true));
+            return CompletableFuture.completedStage(new BuildStepResult());
         }
     }
 }

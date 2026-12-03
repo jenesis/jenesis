@@ -58,7 +58,7 @@ public class LoadedFactory implements ObservabilityFactory {
             Path report = Files.createDirectories(context.next().resolve(BuildStep.REPORTS + "loaded"))
                     .resolve("loaded.txt");
             Files.write(report, loaded);
-            return CompletableFuture.completedStage(new BuildStepResult(true));
+            return CompletableFuture.completedStage(new BuildStepResult());
         }
     }
 }
