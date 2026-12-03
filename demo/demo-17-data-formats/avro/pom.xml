@@ -22,8 +22,8 @@
         </dependency>
     </dependencies>
     <!--jenesis.pin
-    avro/module/build.jenesis 0.18.2 SHA-256/18494e5406c1a6da0718318cc4037b98ba2c28ce1b1b250580e1b33afd6db7a9
-    avro/module/build.jenesis.plugin.avro 0.2.0 SHA-256/6e9bbfeff675c817779b27d48431515df981b35db09652af0e20e1915765d7c4
+    avro/module/build.jenesis 0.19.0 SHA-256/cf72edace00bebd2115f811c9d9ed6136025661124858d919ed5ac091733eaa6
+    avro/module/build.jenesis.plugin.avro 0.3.0 SHA-256/b7a18fa0c77c08e4828f77115aea13d544f1418780fd3b5f1493f6f35c98d994
     avro:tool/maven/com.fasterxml.jackson/jackson-bom/pom 2.22.1 SHA-256/b366aa5fd26958e2308a4807e5d42b14706b001b3ccbf138e31b8698dc0ac0ec
     avro:tool/maven/com.fasterxml.jackson/jackson-parent/pom 2.22 SHA-256/7d45a7efb69df207bed7cc54b87a0bb012f10952c095570a273b49485da0d129
     avro:tool/maven/com.fasterxml/oss-parent/pom 79 SHA-256/9206b7dd67fb138036576c3dfca947a2a8f3e2c4d2d9c1f2d1dea519b3a4dae1

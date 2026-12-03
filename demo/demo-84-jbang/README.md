@@ -22,7 +22,7 @@ The script opens with two JBang directives. To the Java compiler they are commen
 so the file stays plain Java. In a project of your own they read:
 
     //JAVA 25+
-    //DEPS build.jenesis:build.jenesis:0.18.2
+    //DEPS build.jenesis:build.jenesis:0.19.0
 
 `//JAVA 25+` asks for a JDK of version 25 or newer, and JBang downloads one where
 the machine's own is older. `//DEPS` names a released engine by its Maven
@@ -101,7 +101,7 @@ catalog again once its copy is twelve hours old, and at once under `--fresh`:
 A build that is to stay on one release names the coordinate instead of the alias,
 as the script above does in its `//DEPS` line:
 
-    jbang --java 25+ --main build.jenesis.Make build.jenesis:build.jenesis:0.18.2 stage
+    jbang --java 25+ --main build.jenesis.Make build.jenesis:build.jenesis:0.19.0 stage
 
 Each alias runs the released engine as it stands, as the installed `jenesis-make`,
 `jenesis-exec` and `jpx` commands do. Selectors and `-Djenesis.*` settings follow
