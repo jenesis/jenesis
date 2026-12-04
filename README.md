@@ -49,7 +49,7 @@ its copy is twelve hours old, and `jbang --fresh jenesis-make@jenesis/jenesis` a
 release, name its coordinate in place of the alias:
 
 ```bash
-jbang --java 25+ --main build.jenesis.Make build.jenesis:build.jenesis:0.18.2
+jbang --java 25+ --main build.jenesis.Make build.jenesis:build.jenesis:0.19.0
 ```
 
 `jbang app install jenesis-make@jenesis/jenesis` puts the alias on the path as a command of its own name, so

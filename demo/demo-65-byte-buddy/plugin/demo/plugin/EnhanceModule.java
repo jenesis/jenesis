@@ -50,7 +50,7 @@ public class EnhanceModule implements BuildExecutorModule {
                                 new Plugin.Factory.Simple(new ToStringPlugin()),
                                 new Plugin.Factory.Simple(new Greeting(type, greeting)));
             }
-            return CompletableFuture.completedStage(new BuildStepResult(true));
+            return CompletableFuture.completedStage(new BuildStepResult());
         }
     }
 

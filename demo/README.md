@@ -1351,7 +1351,7 @@ your own then carries no `build/jenesis` folder: the first lines of its script n
 the JDK and a released engine, which JBang resolves from Maven Central,
 
     //JAVA 25+
-    //DEPS build.jenesis:build.jenesis:0.18.2
+    //DEPS build.jenesis:build.jenesis:0.19.0
 
 and its `main` builds the project with `new Make("build.jenesis.Project")`, as the
 build programs of the earlier demos do. The demo's own `build/Demo.java` names the

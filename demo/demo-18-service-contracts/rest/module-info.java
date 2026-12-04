@@ -22,8 +22,8 @@
  * @jenesis.pin maven/org.junit/junit-bom/pom 5.14.4 SHA-256/5706e8f29a0a07f56efbbea4a0670793414194bb8d24d8143ba1e787a2f32856
  * @jenesis.pin maven/org.openapitools/jackson-databind-nullable/pom 0.2.12 SHA-256/cb13594fd356c30aa8b76da2e2cdbdbe95e2f3dd52a9b698eec2510f152a8f4b
  * @jenesis.pin maven/tools.jackson/jackson-bom/pom 3.2.3 SHA-256/ad181b150b3f22bcf8ead7227d51ccc09e610c457c8bcc97d8958d2439ef16ec
- * @jenesis.pin openapi/module/build.jenesis 0.18.2 SHA-256/18494e5406c1a6da0718318cc4037b98ba2c28ce1b1b250580e1b33afd6db7a9
- * @jenesis.pin openapi/module/build.jenesis.plugin.openapi 0.2.0 SHA-256/171987edb6c8705fc5df8d3307588780793ac3595606053f807739f6543f3bbc
+ * @jenesis.pin openapi/module/build.jenesis 0.19.0 SHA-256/cf72edace00bebd2115f811c9d9ed6136025661124858d919ed5ac091733eaa6
+ * @jenesis.pin openapi/module/build.jenesis.plugin.openapi 0.3.0 SHA-256/2668b3458c72987adea78417980c375d11cb4b489729919e429ba0b10536251b
  * @jenesis.pin openapi:tool/maven/org.junit/junit-bom/pom 5.10.2 SHA-256/169dd904a4b0f6520cffe658cc62292bfe9f3c14a989fa92120724cde43a9968
  * @jenesis.pin openapi:tool/maven/org.openapitools/openapi-generator-cli 7.26.0 SHA-256/1760050094997b9cc790cc1350be095f15da8c08a996b184d3eadc4ccda5e35e
  * @jenesis.pin openapi:tool/maven/org.openapitools/openapi-generator-cli/pom 7.26.0 SHA-256/3e2b2fdff97afd7b4d7a6222e6b84c813de463a2d2de04c20d16fd3684310659

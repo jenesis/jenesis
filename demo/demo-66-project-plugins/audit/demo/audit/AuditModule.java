@@ -41,7 +41,7 @@ public class AuditModule implements BuildExecutorModule {
                 throw new IllegalStateException("No notice is attached to " + String.join(", ", modules.values())
                         + " - add notice+postprocess/transform to jenesis.plugins.properties, or switch it back on");
             }
-            return CompletableFuture.completedStage(new BuildStepResult(true));
+            return CompletableFuture.completedStage(new BuildStepResult());
         }
     }
 }

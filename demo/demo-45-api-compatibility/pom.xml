@@ -10,8 +10,8 @@
         <sourceDirectory>sources</sourceDirectory>
     </build>
     <!--jenesis.pin
-    japicmp/module/build.jenesis 0.18.2 SHA-256/18494e5406c1a6da0718318cc4037b98ba2c28ce1b1b250580e1b33afd6db7a9
-    japicmp/module/build.jenesis.plugin.japicmp 0.2.0 SHA-256/dfad1f7b95b7cfd63432422692305d20112b5bdbf3808c2496f916f5e5f5de3c
+    japicmp/module/build.jenesis 0.19.0 SHA-256/cf72edace00bebd2115f811c9d9ed6136025661124858d919ed5ac091733eaa6
+    japicmp/module/build.jenesis.plugin.japicmp 0.3.0 SHA-256/740b40a23c422d24221b36fbd2e71f741eeb5cf1abbb69b1d736312fc2db3079
     japicmp:tool/maven/build.jenesis.demo/api-compatibility 1.0.0 SHA-256/b069b5880803e7f780ce7750727bba2b5b8a117dd8dc019234f23016cfb71b93
     japicmp:tool/maven/build.jenesis.demo/api-compatibility/pom 1.0.0 SHA-256/feae26bee142731bfbb7a881aa68338105f2866c446fc795ae14d8567c745165
     japicmp:tool/maven/com.github.siom79.japicmp/japicmp 0.26.2 SHA-256/317c4d11ef25469203d6de9c5b804c62392f52e3edc9e42e42161a192335bc3a
@@ -61,8 +61,8 @@
     japicmp:tool/maven/org.jvnet.staxex/stax-ex 1.8.1 SHA-256/20522549056e9e50aa35ef0b445a2e47a53d06be0b0a9467d704e2483ffb049a
     japicmp:tool/maven/org.jvnet.staxex/stax-ex/pom 1.8.1 SHA-256/8fc84f36ce6da6ce8c893b6538199a7f69a69a0706d9b17a3ee6a3a09452eed6
     japicmp:tool/maven/org.sonatype.oss/oss-parent/pom 9 SHA-256/fb40265f982548212ff82e362e59732b2187ec6f0d80182885c14ef1f982827a
-    revapi/module/build.jenesis 0.18.2 SHA-256/18494e5406c1a6da0718318cc4037b98ba2c28ce1b1b250580e1b33afd6db7a9
-    revapi/module/build.jenesis.plugin.revapi 0.2.0 SHA-256/1402a8122559b07d397eb2fd531c7d439939a54616ba73b2b655fb8d71c995b1
+    revapi/module/build.jenesis 0.19.0 SHA-256/cf72edace00bebd2115f811c9d9ed6136025661124858d919ed5ac091733eaa6
+    revapi/module/build.jenesis.plugin.revapi 0.3.0 SHA-256/4386daff959108811452a4c903ef3b19f6622b493c216e9ad27e85d262931783
     revapi:tool/maven/build.jenesis.demo/api-compatibility 1.0.0 SHA-256/b069b5880803e7f780ce7750727bba2b5b8a117dd8dc019234f23016cfb71b93
     revapi:tool/maven/build.jenesis.demo/api-compatibility/pom 1.0.0 SHA-256/feae26bee142731bfbb7a881aa68338105f2866c446fc795ae14d8567c745165
     revapi:tool/maven/com.fasterxml.jackson.core/jackson-annotations 2.10.4 SHA-256/9d07ea7ce579a678e7aea61249fa82c46469af9d02c5b5f13e84beb7b0827dbc

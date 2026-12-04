@@ -49,7 +49,7 @@ public class ZipModule implements BuildExecutorModule {
                     out.closeEntry();
                 }
             }
-            return CompletableFuture.completedStage(new BuildStepResult(true));
+            return CompletableFuture.completedStage(new BuildStepResult());
         }
     }
 }
