@@ -81,7 +81,7 @@ public class PublishModule implements BuildExecutorModule {
                     }
                 }
             }
-            return CompletableFuture.completedStage(new BuildStepResult(true));
+            return CompletableFuture.completedStage(new BuildStepResult().cached(false));
         }
     }
 }

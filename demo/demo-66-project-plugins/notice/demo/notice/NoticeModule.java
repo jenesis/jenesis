@@ -63,7 +63,7 @@ public class NoticeModule implements BuildExecutorModule {
             }
             additions.store(context.next().resolve(Inventory.INVENTORY));
             Files.write(Files.createDirectories(context.next().resolve("project")).resolve("NOTICE.txt"), project);
-            return CompletableFuture.completedStage(new BuildStepResult(true));
+            return CompletableFuture.completedStage(new BuildStepResult());
         }
     }
 }

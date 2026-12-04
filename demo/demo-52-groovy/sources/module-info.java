@@ -1,7 +1,7 @@
 /**
  * @jenesis.release 25
- * @jenesis.pin groovy/module/build.jenesis 0.18.2 SHA-256/18494e5406c1a6da0718318cc4037b98ba2c28ce1b1b250580e1b33afd6db7a9
- * @jenesis.pin groovy/module/build.jenesis.plugin.groovy 0.2.0 SHA-256/25dd8f40a87d19e274e223d93b3c46b4752c7b009ff570fa63a02cb0dea2b00d
+ * @jenesis.pin groovy/module/build.jenesis 0.19.0 SHA-256/cf72edace00bebd2115f811c9d9ed6136025661124858d919ed5ac091733eaa6
+ * @jenesis.pin groovy/module/build.jenesis.plugin.groovy 0.3.0 SHA-256/c3b08e56d1fba61a9cacb3ffafba41e5fe4f2bb19cfffd426124730bee7394cb
  * @jenesis.pin groovy:tool/maven/com.github.javaparser/javaparser-core 3.28.2 SHA-256/b5499a3b1c40b16c0671fabe478c9aafeab38160c6fde74a6c13f42d86716ecd
  * @jenesis.pin groovy:tool/maven/com.github.javaparser/javaparser-core/pom 3.28.2 SHA-256/87d2b333dfec96896d5a49e80a95b92ef572f610e848276b45eaa061e05b4132
  * @jenesis.pin groovy:tool/maven/com.github.javaparser/javaparser-parent/pom 3.28.2 SHA-256/0358ce75bca1a54c141e16b7f1621e973fa177ddf64fe02b0f38df23ad400543
