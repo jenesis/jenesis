@@ -454,6 +454,17 @@ write one that starts the application, sends it typical work and returns.
 when the time is up the build ends the recording, stops the process and keeps the
 cache, where a run that returns earlier is still judged by its exit code.
 
+From JDK 28, a JVM can also keep the code it compiled for the methods the training
+run used most in the cache. That code is compiled for the processor of the build
+machine: a JVM on a processor without one of its features starts without the code,
+and one on a processor with more features is held to those of the build machine.
+An application image usually runs on other machines, so the build keeps the code
+out by default, switching off the compiled code, stubs and adapters the training run
+would store; the cache keeps the loaded classes and the profiles, which serve any
+processor. `code=true` keeps the code, for an application that runs on machines like
+the one that built it. It needs a runtime image of JDK 28 or later, and an earlier
+one fails the build, since its JVM keeps no compiled code.
+
 What the cache cannot do follows from what it is tied to. It serves a JVM only with
 the module options it was recorded with, so an `--add-opens`, `--add-modules` or
 `--enable-native-access` belongs in `process-java.properties`, which training and

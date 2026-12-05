@@ -17,10 +17,10 @@ public class Aot implements BuildStep {
     private final List<String> arguments;
     private final String main;
     private final Duration timeout;
-    private final boolean image;
+    private final boolean code, image;
 
     public Aot() {
-        this(List.of(), null, null, false);
+        this(List.of(), null, null, false, false);
     }
 
     public static Aot ofEnvironment(Environment environment, SequencedSet<Path> configuration) throws IOException {
@@ -32,11 +32,11 @@ public class Aot implements BuildStep {
         }
         SequencedProperties properties = SequencedProperties.ofFiles(file);
         for (String key : properties.stringPropertyNames()) {
-            if (!List.of("arguments", "main", "timeout").contains(key)) {
+            if (!List.of("arguments", "main", "timeout", "code").contains(key)) {
                 throw new IllegalArgumentException(file + " names " + key + ", but takes arguments=<the"
-                        + " words handed to the main method>, main=<a main class other than the module's> and"
-                        + " timeout=<a duration such as PT30S after which a run that has not ended is stopped>"
-                        + " alone");
+                        + " words handed to the main method>, main=<a main class other than the module's>,"
+                        + " timeout=<a duration such as PT30S after which a run that has not ended is stopped> and"
+                        + " code=<true to keep the code a JVM of JDK 28 or later compiles in the cache> alone");
             }
         }
         String timeout = properties.value("timeout");
@@ -52,30 +52,39 @@ public class Aot implements BuildStep {
                     + " needs time to record: name a duration above zero such as PT30S, or remove the line to"
                     + " wait for the main method to end");
         }
-        return new Aot(properties.words("arguments"), properties.value("main"), limit, false);
+        return new Aot(properties.words("arguments"),
+                properties.value("main"),
+                limit,
+                properties.flag("code", false),
+                false);
     }
 
-    private Aot(List<String> arguments, String main, Duration timeout, boolean image) {
+    private Aot(List<String> arguments, String main, Duration timeout, boolean code, boolean image) {
         this.arguments = arguments;
         this.main = main;
         this.timeout = timeout;
+        this.code = code;
         this.image = image;
     }
 
     public Aot arguments(List<String> arguments) {
-        return new Aot(arguments, main, timeout, image);
+        return new Aot(arguments, main, timeout, code, image);
     }
 
     public Aot main(String main) {
-        return new Aot(arguments, main, timeout, image);
+        return new Aot(arguments, main, timeout, code, image);
     }
 
     public Aot timeout(Duration timeout) {
-        return new Aot(arguments, main, timeout, image);
+        return new Aot(arguments, main, timeout, code, image);
+    }
+
+    public Aot code(boolean code) {
+        return new Aot(arguments, main, timeout, code, image);
     }
 
     public Aot image(boolean image) {
-        return new Aot(arguments, main, timeout, image);
+        return new Aot(arguments, main, timeout, code, image);
     }
 
     @Override
@@ -133,6 +142,25 @@ public class Aot implements BuildStep {
         List<String> commands = new ArrayList<>(List.of(
                 (Files.isRegularFile(java) ? java : java.resolveSibling("java")).toString(),
                 "-XX:AOTCacheOutput=" + cache));
+        Path release = runtime.resolve("release");
+        String version = Files.isRegularFile(release)
+                ? SequencedProperties.ofFiles(release).value("JAVA_VERSION", "")
+                : "";
+        Matcher matcher = Pattern.compile("^\"?(\\d+)").matcher(version);
+        int feature = matcher.find() ? Integer.parseInt(matcher.group(1)) : 0;
+        if (code && feature < 28) {
+            throw new IllegalStateException("aot.properties sets code=true, but the runtime image is of "
+                    + (feature == 0 ? "a JDK that names no version in its release file" : "JDK " + feature)
+                    + ", whose JVM keeps no compiled code in an AOT cache: link the image with JDK 28 or later,"
+                    + " or remove code=true");
+        }
+        if (!code && feature >= 28) {
+            commands.addAll(List.of(
+                    "-XX:+UnlockDiagnosticVMOptions",
+                    "-XX:-AOTCodeCaching",
+                    "-XX:-AOTStubCaching",
+                    "-XX:-AOTAdapterCaching"));
+        }
         commands.addAll(Bundle.javaOptions(arguments));
         commands.add("-m");
         commands.add(module + "/" + launched);
