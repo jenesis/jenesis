@@ -20,7 +20,7 @@ public class Aot implements BuildStep {
     private final boolean code, image;
 
     public Aot() {
-        this(List.of(), null, null, true, false);
+        this(List.of(), null, null, false, false);
     }
 
     public static Aot ofEnvironment(Environment environment, SequencedSet<Path> configuration) throws IOException {
@@ -36,7 +36,7 @@ public class Aot implements BuildStep {
                 throw new IllegalArgumentException(file + " names " + key + ", but takes arguments=<the"
                         + " words handed to the main method>, main=<a main class other than the module's>,"
                         + " timeout=<a duration such as PT30S after which a run that has not ended is stopped> and"
-                        + " code=<false to keep compiled code out of the cache> alone");
+                        + " code=<true to keep the code a JVM of JDK 28 or later compiles in the cache> alone");
             }
         }
         String timeout = properties.value("timeout");
@@ -52,7 +52,7 @@ public class Aot implements BuildStep {
                     + " needs time to record: name a duration above zero such as PT30S, or remove the line to"
                     + " wait for the main method to end");
         }
-        return new Aot(properties.words("arguments"), properties.value("main"), limit, properties.flag("code", true),
+        return new Aot(properties.words("arguments"), properties.value("main"), limit, properties.flag("code", false),
                 false);
     }
 
@@ -139,7 +139,14 @@ public class Aot implements BuildStep {
         List<String> commands = new ArrayList<>(List.of(
                 (Files.isRegularFile(java) ? java : java.resolveSibling("java")).toString(),
                 "-XX:AOTCacheOutput=" + cache));
-        if (!code && compiling(runtime)) {
+        int feature = feature(runtime);
+        if (code && feature < 28) {
+            throw new IllegalStateException("aot.properties sets code=true, but the runtime image is of "
+                    + (feature == 0 ? "a JDK that names no version in its release file" : "JDK " + feature)
+                    + ", whose JVM keeps no compiled code in an AOT cache: link the image with JDK 28 or later,"
+                    + " or remove code=true");
+        }
+        if (!code && feature >= 28) {
             commands.addAll(List.of("-XX:+UnlockDiagnosticVMOptions",
                     "-XX:-AOTCodeCaching",
                     "-XX:-AOTStubCaching",
@@ -223,10 +230,10 @@ public class Aot implements BuildStep {
         }, executor);
     }
 
-    private static boolean compiling(Path runtime) throws IOException {
+    private static int feature(Path runtime) throws IOException {
         Path release = runtime.resolve("release");
         if (!Files.isRegularFile(release)) {
-            return false;
+            return 0;
         }
         Properties properties = new Properties();
         try (Reader reader = Files.newBufferedReader(release, StandardCharsets.UTF_8)) {
@@ -234,6 +241,6 @@ public class Aot implements BuildStep {
         }
         String version = properties.getProperty("JAVA_VERSION", "").replace("\"", "");
         Matcher feature = Pattern.compile("^(\\d+)").matcher(version);
-        return feature.find() && Integer.parseInt(feature.group(1)) >= 28;
+        return feature.find() ? Integer.parseInt(feature.group(1)) : 0;
     }
 }
