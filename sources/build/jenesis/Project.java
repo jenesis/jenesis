@@ -2417,8 +2417,12 @@ public record Project(
                                                 package, whose launcher names it; main=<class> runs
                                                 another main class of the module, timeout=<duration>
                                                 ends a run that has not returned by then and keeps
-                                                its cache; a modular application alone, and never
-                                                the same bytes twice
+                                                its cache, code=true keeps the code a JDK 28 or
+                                                later compiles in the cache, which holds a JVM to
+                                                the processor features of the build machine and is
+                                                refused on an earlier JDK, where by default the
+                                                cache holds classes and profiles alone; a modular
+                                                application alone, and never the same bytes twice
                       classifiers.properties    <classifier>=<folder>[,<folder>...] per line, each a
                                                 variant of the module's jar holding its files and
                                                 the files of the folders, named from the module's
