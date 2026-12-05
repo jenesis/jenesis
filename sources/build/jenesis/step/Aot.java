@@ -17,10 +17,10 @@ public class Aot implements BuildStep {
     private final List<String> arguments;
     private final String main;
     private final Duration timeout;
-    private final boolean image;
+    private final boolean code, image;
 
     public Aot() {
-        this(List.of(), null, null, false);
+        this(List.of(), null, null, true, false);
     }
 
     public static Aot ofEnvironment(Environment environment, SequencedSet<Path> configuration) throws IOException {
@@ -32,11 +32,11 @@ public class Aot implements BuildStep {
         }
         SequencedProperties properties = SequencedProperties.ofFiles(file);
         for (String key : properties.stringPropertyNames()) {
-            if (!List.of("arguments", "main", "timeout").contains(key)) {
+            if (!List.of("arguments", "main", "timeout", "code").contains(key)) {
                 throw new IllegalArgumentException(file + " names " + key + ", but takes arguments=<the"
-                        + " words handed to the main method>, main=<a main class other than the module's> and"
-                        + " timeout=<a duration such as PT30S after which a run that has not ended is stopped>"
-                        + " alone");
+                        + " words handed to the main method>, main=<a main class other than the module's>,"
+                        + " timeout=<a duration such as PT30S after which a run that has not ended is stopped> and"
+                        + " code=<false to keep compiled code out of the cache> alone");
             }
         }
         String timeout = properties.value("timeout");
@@ -52,30 +52,36 @@ public class Aot implements BuildStep {
                     + " needs time to record: name a duration above zero such as PT30S, or remove the line to"
                     + " wait for the main method to end");
         }
-        return new Aot(properties.words("arguments"), properties.value("main"), limit, false);
+        return new Aot(properties.words("arguments"), properties.value("main"), limit, properties.flag("code", true),
+                false);
     }
 
-    private Aot(List<String> arguments, String main, Duration timeout, boolean image) {
+    private Aot(List<String> arguments, String main, Duration timeout, boolean code, boolean image) {
         this.arguments = arguments;
         this.main = main;
         this.timeout = timeout;
+        this.code = code;
         this.image = image;
     }
 
     public Aot arguments(List<String> arguments) {
-        return new Aot(arguments, main, timeout, image);
+        return new Aot(arguments, main, timeout, code, image);
     }
 
     public Aot main(String main) {
-        return new Aot(arguments, main, timeout, image);
+        return new Aot(arguments, main, timeout, code, image);
     }
 
     public Aot timeout(Duration timeout) {
-        return new Aot(arguments, main, timeout, image);
+        return new Aot(arguments, main, timeout, code, image);
+    }
+
+    public Aot code(boolean code) {
+        return new Aot(arguments, main, timeout, code, image);
     }
 
     public Aot image(boolean image) {
-        return new Aot(arguments, main, timeout, image);
+        return new Aot(arguments, main, timeout, code, image);
     }
 
     @Override
@@ -133,6 +139,12 @@ public class Aot implements BuildStep {
         List<String> commands = new ArrayList<>(List.of(
                 (Files.isRegularFile(java) ? java : java.resolveSibling("java")).toString(),
                 "-XX:AOTCacheOutput=" + cache));
+        if (!code && compiling(runtime)) {
+            commands.addAll(List.of("-XX:+UnlockDiagnosticVMOptions",
+                    "-XX:-AOTCodeCaching",
+                    "-XX:-AOTStubCaching",
+                    "-XX:-AOTAdapterCaching"));
+        }
         commands.addAll(Bundle.javaOptions(arguments));
         commands.add("-m");
         commands.add(module + "/" + launched);
@@ -209,5 +221,19 @@ public class Aot implements BuildStep {
                 throw new UncheckedIOException(e);
             }
         }, executor);
+    }
+
+    private static boolean compiling(Path runtime) throws IOException {
+        Path release = runtime.resolve("release");
+        if (!Files.isRegularFile(release)) {
+            return false;
+        }
+        Properties properties = new Properties();
+        try (Reader reader = Files.newBufferedReader(release, StandardCharsets.UTF_8)) {
+            properties.load(reader);
+        }
+        String version = properties.getProperty("JAVA_VERSION", "").replace("\"", "");
+        Matcher feature = Pattern.compile("^(\\d+)").matcher(version);
+        return feature.find() && Integer.parseInt(feature.group(1)) >= 28;
     }
 }
