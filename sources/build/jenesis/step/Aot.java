@@ -52,7 +52,10 @@ public class Aot implements BuildStep {
                     + " needs time to record: name a duration above zero such as PT30S, or remove the line to"
                     + " wait for the main method to end");
         }
-        return new Aot(properties.words("arguments"), properties.value("main"), limit, properties.flag("code", false),
+        return new Aot(properties.words("arguments"),
+                properties.value("main"),
+                limit,
+                properties.flag("code", false),
                 false);
     }
 
@@ -139,7 +142,12 @@ public class Aot implements BuildStep {
         List<String> commands = new ArrayList<>(List.of(
                 (Files.isRegularFile(java) ? java : java.resolveSibling("java")).toString(),
                 "-XX:AOTCacheOutput=" + cache));
-        int feature = feature(runtime);
+        Path release = runtime.resolve("release");
+        String version = Files.isRegularFile(release)
+                ? SequencedProperties.ofFiles(release).value("JAVA_VERSION", "")
+                : "";
+        Matcher matcher = Pattern.compile("^\"?(\\d+)").matcher(version);
+        int feature = matcher.find() ? Integer.parseInt(matcher.group(1)) : 0;
         if (code && feature < 28) {
             throw new IllegalStateException("aot.properties sets code=true, but the runtime image is of "
                     + (feature == 0 ? "a JDK that names no version in its release file" : "JDK " + feature)
@@ -147,7 +155,8 @@ public class Aot implements BuildStep {
                     + " or remove code=true");
         }
         if (!code && feature >= 28) {
-            commands.addAll(List.of("-XX:+UnlockDiagnosticVMOptions",
+            commands.addAll(List.of(
+                    "-XX:+UnlockDiagnosticVMOptions",
                     "-XX:-AOTCodeCaching",
                     "-XX:-AOTStubCaching",
                     "-XX:-AOTAdapterCaching"));
@@ -228,19 +237,5 @@ public class Aot implements BuildStep {
                 throw new UncheckedIOException(e);
             }
         }, executor);
-    }
-
-    private static int feature(Path runtime) throws IOException {
-        Path release = runtime.resolve("release");
-        if (!Files.isRegularFile(release)) {
-            return 0;
-        }
-        Properties properties = new Properties();
-        try (Reader reader = Files.newBufferedReader(release, StandardCharsets.UTF_8)) {
-            properties.load(reader);
-        }
-        String version = properties.getProperty("JAVA_VERSION", "").replace("\"", "");
-        Matcher feature = Pattern.compile("^(\\d+)").matcher(version);
-        return feature.find() ? Integer.parseInt(feature.group(1)) : 0;
     }
 }

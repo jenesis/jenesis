@@ -152,7 +152,8 @@ public class AotTest {
     public void refuses_a_code_value_that_is_no_boolean() throws Exception {
         Path configuration = Files.createDirectory(root.resolve("configuration"));
         Files.writeString(configuration.resolve("aot.properties"), "code=never\n");
-        assertThatThrownBy(() -> Aot.ofEnvironment(new Environment(Map.of()), new LinkedHashSet<>(List.of(configuration))))
+        assertThatThrownBy(() -> Aot.ofEnvironment(new Environment(Map.of()),
+                new LinkedHashSet<>(List.of(configuration))))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("never");
     }
@@ -281,7 +282,8 @@ public class AotTest {
 
     private static boolean pinned(Path runtime, Path cache) throws Exception {
         Path java = runtime.resolve("bin").resolve("java.exe");
-        ProcessBuilder builder = new ProcessBuilder((Files.isRegularFile(java) ? java : java.resolveSibling("java")).toString(),
+        ProcessBuilder builder = new ProcessBuilder(
+                (Files.isRegularFile(java) ? java : java.resolveSibling("java")).toString(),
                 "-XX:AOTCache=" + cache,
                 "-XX:+PrintFlagsFinal",
                 "-m",
