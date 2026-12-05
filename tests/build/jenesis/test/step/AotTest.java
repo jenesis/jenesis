@@ -100,18 +100,20 @@ public class AotTest {
     }
 
     @Test
-    public void keeps_compiled_code_out_of_a_cache_that_is_shipped_to_other_processors() throws Exception {
+    public void keeps_compiled_code_out_of_a_cache_unless_it_is_asked_for() throws Exception {
         Assumptions.assumeTrue(Runtime.version().feature() >= 28, "a JVM before JDK 28 caches no compiled code");
         Path compiled = root.resolve("compiled").resolve("next").resolve(Aot.AOT).resolve("sample.aot"),
                 interpreted = root.resolve("interpreted").resolve("next").resolve(Aot.AOT).resolve("sample.aot");
-        new Aot().apply(Runnable::run, context("compiled"), arguments(image, bundle)).toCompletableFuture().join();
-        new Aot().code(false).apply(Runnable::run,
-                context("interpreted"),
+        new Aot().code(true).apply(Runnable::run,
+                context("compiled"),
                 arguments(image, bundle)).toCompletableFuture().join();
+        new Aot().apply(Runnable::run, context("interpreted"), arguments(image, bundle)).toCompletableFuture().join();
         assertThat(root.resolve("interpreted").resolve("supplement").resolve("command")).content()
                 .contains("-XX:-AOTCodeCaching")
                 .contains("-XX:-AOTStubCaching")
                 .contains("-XX:-AOTAdapterCaching");
+        assertThat(root.resolve("compiled").resolve("supplement").resolve("command")).content()
+                .doesNotContain("AOTCodeCaching");
         assertThat(pinned(image.resolve(JLink.RUNTIME), compiled))
                 .as("a cache with compiled code holds the JVM to the processor features it was trained on")
                 .isTrue();
@@ -123,17 +125,27 @@ public class AotTest {
     }
 
     @Test
-    public void trains_as_before_without_compiled_code_on_a_runtime_that_compiles_none() throws Exception {
+    public void trains_without_options_for_compiled_code_on_a_runtime_that_compiles_none() throws Exception {
         Assumptions.assumeTrue(Runtime.version().feature() < 28, "a JVM of JDK 28 or later caches compiled code");
-        new Aot().code(false).apply(Runnable::run,
-                context("training"),
-                arguments(image, bundle)).toCompletableFuture().join();
+        new Aot().apply(Runnable::run, context("training"), arguments(image, bundle)).toCompletableFuture().join();
         assertThat(root.resolve("training").resolve("supplement").resolve("command")).content()
                 .as("a JVM before JDK 28 refuses the options that switch off code it never caches")
                 .doesNotContain("AOTCodeCaching");
         assertThat(launched(image.resolve(JLink.RUNTIME),
                 root.resolve("training").resolve("next").resolve(Aot.AOT).resolve("sample.aot")))
                 .contains("sample.Sample source: shared objects file");
+    }
+
+    @Test
+    public void refuses_compiled_code_on_a_runtime_that_compiles_none() throws Exception {
+        Assumptions.assumeTrue(Runtime.version().feature() < 28, "a JVM of JDK 28 or later caches compiled code");
+        assertThatThrownBy(() -> new Aot().code(true).apply(Runnable::run,
+                context("training"),
+                arguments(image, bundle)).toCompletableFuture().join())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("code=true")
+                .hasMessageContaining("JDK " + Runtime.version().feature())
+                .hasMessageContaining("JDK 28 or later");
     }
 
     @Test
