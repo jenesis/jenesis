@@ -102,6 +102,7 @@ jobs:
           - { name: module-layer-legacy-execute, dir: demo-26-module-layer-legacy, entry: build/jenesis/Make.java, verify: 'java -Djenesis.print.progress=false build/jenesis/Execute.java | tr -d "\r" | grep -q "commons-beanutils converted"' }
           - { name: platform-guard, dir: demo-28-platform-guard, entry: build/jenesis/Execute.java }
           - { name: platform-guard-legacy, dir: demo-28-platform-guard, entry: build/jenesis/Execute.java, flags: -Djenesis.platform.legacy=true }
+          - { name: platform-guard-pin, dir: demo-28-platform-guard, entry: build/jenesis/Make.java pin, flags: -Djenesis.dependency.pin=versions -Djenesis.project.layout=modular_to_maven -Djenesis.platform.legacy=true, verify: 'grep -q "mutiny.zero :jdk-flow:0.4.3 .*(legacy)" sources/module-info.java && java -Djenesis.dependency.pin=strict -Djenesis.project.layout=modular_to_maven -Djenesis.platform.legacy=true build/jenesis/Execute.java | tr -d "\r" | grep -q "legacy jdk-flow variant"' }
           - { name: platform-guard-pom, dir: demo-29-platform-guard-pom, entry: build/jenesis/Execute.java }
           - { name: platform-guard-pom-legacy, dir: demo-29-platform-guard-pom, entry: build/jenesis/Execute.java, flags: -Djenesis.platform.legacy=true }
           - { name: pinning, dir: demo-30-pinning, entry: build/Demo.java }
