@@ -717,20 +717,30 @@ public class Inventory implements BuildStep {
 
         public SequencedMap<String, Dependency> closure(String path) {
             SequencedMap<String, Dependency> entries = entries(List.of(prefixOf(path) + "dependency.", prefixOf(path) + "tool."));
-            Map<String, String> versions = new HashMap<>();
+            Map<String, String> versions = new HashMap<>(), classifiers = new HashMap<>();
             entries.forEach((key, dependency) -> {
                 int first = key.indexOf('/'), last = key.lastIndexOf('/');
                 if (dependency.jar() != null && key.indexOf('/', first + 1) < last) {
                     versions.putIfAbsent(dependency.group() + "/" + dependency.jar(), key.substring(last + 1));
+                    String[] segments = key.substring(first + 1).split("/");
+                    if (segments.length == 6 && segments[0].equals("maven") && segments[3].equals("jar")) {
+                        classifiers.putIfAbsent(dependency.group() + "/" + dependency.jar(), segments[4]);
+                    }
                 }
             });
             SequencedMap<String, Dependency> closure = new LinkedHashMap<>();
             entries.forEach((key, dependency) -> {
                 int first = key.indexOf('/');
-                String version = key.startsWith("module/", first + 1) && key.indexOf('/', first + 8) < 0
-                        ? versions.get(dependency.group() + "/" + dependency.jar())
-                        : null;
-                closure.putIfAbsent(version == null ? key : key + "/" + version, dependency);
+                if (!key.startsWith("module/", first + 1)) {
+                    closure.putIfAbsent(key, dependency);
+                    return;
+                }
+                int slash = key.indexOf('/', first + 8);
+                String jar = dependency.group() + "/" + dependency.jar();
+                String classifier = classifiers.get(jar), version = slash < 0 ? versions.get(jar) : key.substring(slash + 1);
+                closure.putIfAbsent((slash < 0 ? key : key.substring(0, slash))
+                        + (classifier == null ? "" : "-" + classifier)
+                        + (version == null ? "" : "/" + version), dependency);
             });
             return closure;
         }

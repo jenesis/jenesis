@@ -87,3 +87,12 @@ same guard matching: it refreshes only the line that matched the local platform,
 keeping its guard, and preserves every non-matching line byte-for-byte, since a
 repin on one machine only observes the variant that machine selected. Keys
 without guards are rewritten as usual.
+
+A refreshed line keeps its classifier as well, in both modular layouts. To repin
+the `legacy` variant under `MODULAR_TO_MAVEN`:
+
+    java -Djenesis.project.layout=modular_to_maven -Djenesis.platform.legacy=true build/jenesis/Make.java pin
+
+The guarded line still reads `mutiny.zero :jdk-flow:0.4.3`. This layout resolves
+through Maven, so `pin` also adds a line for the Maven coordinate of the
+classified jar and one for each POM it read.
