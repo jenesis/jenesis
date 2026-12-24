@@ -225,3 +225,7 @@ Pinning
 `java build/jenesis/Make.java pin` records the aliased target like any other
 Maven dependency - `@jenesis.pin args4j/args4j <version> SHA-256/...` - and never
 pins the alias name itself. This demo ships already pinned.
+
+Where a pin selects a classifier of the aliased artifact, as in
+`@jenesis.pin <groupId>/<artifactId> :<classifier>:<version>`, `pin` refreshes
+the version and the checksum on that line and keeps the classifier.
