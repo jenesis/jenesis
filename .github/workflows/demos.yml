@@ -244,6 +244,22 @@ jobs:
         if: matrix.demo.jbang
         uses: jbangdev/setup-jbang@2b1b465a7b75f4222b81426f23a01e013aa7b95c # v0.1.1
 
+      # Git for Windows 2.56.1.windows.2 dropped the unzip that the verify commands call, and the runner image with
+      # it (actions/runner-images#15504). It is taken from the image's MSYS2 while Git's own is missing, into a folder
+      # of its own, as MSYS2's whole bin on the path would shadow the image's tools.
+      - name: Restore unzip
+        if: runner.os == 'Windows' && contains(matrix.demo.verify, 'unzip')
+        shell: bash
+        run: |
+          if ! command -v unzip; then
+            /c/msys64/usr/bin/pacman -Sy --noconfirm --needed unzip
+            folder="$(cygpath -u "$RUNNER_TEMP")/unzip"
+            mkdir -p "$folder"
+            cp /c/msys64/usr/bin/unzip.exe /c/msys64/usr/bin/msys-bz2-1.dll "$folder"
+            "$folder/unzip" -v
+            cygpath -w "$folder" >> "$GITHUB_PATH"
+          fi
+
       - name: Demo ${{ matrix.demo.name }}
         shell: bash
         working-directory: demo/${{ matrix.demo.dir }}
