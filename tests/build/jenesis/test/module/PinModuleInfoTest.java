@@ -481,6 +481,54 @@ public class PinModuleInfoTest {
     }
 
     @Test
+    public void pins_a_module_resolved_from_a_classified_maven_jar_with_its_classifier() throws IOException {
+        Path file = root.resolve("module-info.java");
+        Files.writeString(file, """
+                /**
+                 * @jenesis.pin bar :linux:1.2.2
+                 */
+                module foo {
+                  requires bar;
+                }
+                """);
+        SequencedProperties properties = loadInventory();
+        properties.setProperty("module.dependency.0", "maven/org.example/bar/jar/linux/1.2.3 resolved/bar.jar SHA-256/cafebabe");
+        properties.setProperty("module.dependency.0.scope", "compile");
+        properties.setProperty("module.dependency.0.group", "main");
+        properties.setProperty("module.dependency.1", "module/bar resolved/bar.jar SHA-256/cafebabe");
+        properties.setProperty("module.dependency.1.scope", "compile");
+        properties.setProperty("module.dependency.1.group", "main");
+        properties.store(input.resolve(Inventory.INVENTORY));
+        String result = run(file);
+        assertThat(result).contains("@jenesis.pin bar :linux:1.2.3 SHA-256/cafebabe");
+        assertThat(result).doesNotContain("@jenesis.pin bar 1.2.3");
+    }
+
+    @Test
+    public void pins_a_module_resolved_from_a_classified_automatic_maven_jar_with_its_classifier() throws IOException {
+        Path file = root.resolve("module-info.java");
+        Files.writeString(file, """
+                /**
+                 * @jenesis.pin bar :linux:1.2.2
+                 */
+                module foo {
+                  requires bar;
+                }
+                """);
+        SequencedProperties properties = loadInventory();
+        properties.setProperty("module.dependency.0", "maven/org.example/bar/jar/linux/1.2.3 resolved/bar.jar SHA-256/cafebabe");
+        properties.setProperty("module.dependency.0.scope", "compile");
+        properties.setProperty("module.dependency.0.group", "main");
+        properties.setProperty("module.dependency.1", "module/bar/1.2.3 resolved/bar.jar SHA-256/cafebabe");
+        properties.setProperty("module.dependency.1.scope", "compile");
+        properties.setProperty("module.dependency.1.group", "main");
+        properties.store(input.resolve(Inventory.INVENTORY));
+        String result = run(file);
+        assertThat(result).contains("@jenesis.pin bar :linux:1.2.3 SHA-256/cafebabe");
+        assertThat(result).doesNotContain("@jenesis.pin bar 1.2.3");
+    }
+
+    @Test
     public void pins_classified_module_in_tool_group() throws IOException {
         Path file = root.resolve("module-info.java");
         Files.writeString(file, """
