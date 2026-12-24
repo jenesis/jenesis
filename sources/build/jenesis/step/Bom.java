@@ -63,13 +63,36 @@ public class Bom implements BuildStep {
                 continue;
             }
             SequencedProperties dependencies = SequencedProperties.ofFiles(dependenciesFile);
+            Map<String, String> versions = new HashMap<>(), classifiers = new HashMap<>();
+            for (String key : dependencies.stringPropertyNames()) {
+                String[] segments = key.split("/");
+                if (segments.length < 5 || !segments[0].equals("main") || segments[2].equals("module")) {
+                    continue;
+                }
+                String raw = dependencies.getProperty(key);
+                int space = raw.indexOf(' ');
+                String jar = space < 0 ? raw : raw.substring(0, space);
+                versions.putIfAbsent(jar, segments[segments.length - 1]);
+                if (segments.length == 8 && segments[2].equals("maven") && segments[5].equals("jar")) {
+                    classifiers.putIfAbsent(jar, segments[6]);
+                }
+            }
             for (String key : dependencies.stringPropertyNames()) {
                 int first = key.indexOf('/');
                 int second = first < 1 ? -1 : key.indexOf('/', first + 1);
                 if (second < 0 || !key.substring(0, first).equals("main")) {
                     continue;
                 }
-                String rest = key.substring(second + 1);
+                String rest = key.substring(second + 1), raw = dependencies.getProperty(key);
+                int space = raw.indexOf(' ');
+                if (rest.startsWith("module/")) {
+                    String jar = space < 0 ? raw : raw.substring(0, space), classifier = classifiers.get(jar);
+                    int slash = rest.indexOf('/', "module/".length());
+                    String resolved = slash < 0 ? versions.get(jar) : rest.substring(slash + 1);
+                    rest = (slash < 0 ? rest : rest.substring(0, slash))
+                            + (classifier == null ? "" : "-" + classifier)
+                            + (resolved == null ? "" : "/" + resolved);
+                }
                 int firstSlash = rest.indexOf('/');
                 int lastSlash = rest.lastIndexOf('/');
                 if (lastSlash <= 0 || lastSlash == firstSlash) {
@@ -77,8 +100,6 @@ public class Bom implements BuildStep {
                 }
                 String coordinate = rest.substring(0, lastSlash);
                 String version = rest.substring(lastSlash + 1);
-                String raw = dependencies.getProperty(key);
-                int space = raw.indexOf(' ');
                 String checksum = space < 0 ? null : raw.substring(space + 1).trim();
                 if (checksum == null || checksum.isEmpty()) {
                     Path jar = folder.resolve(space < 0 ? raw : raw.substring(0, space)).normalize();
