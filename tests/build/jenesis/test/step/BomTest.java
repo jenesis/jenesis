@@ -83,6 +83,45 @@ public class BomTest {
     }
 
     @Test
+    public void a_versioned_module_resolved_from_a_classified_maven_jar_keeps_its_classifier() throws IOException {
+        Path manifests = manifests("demo.mod");
+        SequencedProperties dependencies = new SequencedProperties();
+        dependencies.setProperty("main/compile/maven/org.example/bar/jar/linux/1.2.3", "resolved/bar.jar SHA-256/bbb");
+        dependencies.setProperty("main/compile/module/bar/1.2.3", "resolved/bar.jar SHA-256/bbb");
+        Path artifacts = artifacts(dependencies);
+
+        run(args("manifests", manifests, "artifacts", artifacts));
+
+        assertThat(read().getProperty("bar")).isEqualTo(":linux:1.2.3 SHA-256/bbb");
+    }
+
+    @Test
+    public void an_unversioned_module_resolved_from_a_classified_maven_jar_takes_its_classifier_and_version() throws IOException {
+        Path manifests = manifests("demo.mod");
+        SequencedProperties dependencies = new SequencedProperties();
+        dependencies.setProperty("main/compile/maven/org.example/bar/jar/linux/1.2.3", "resolved/bar.jar SHA-256/bbb");
+        dependencies.setProperty("main/compile/module/bar", "resolved/bar.jar SHA-256/bbb");
+        Path artifacts = artifacts(dependencies);
+
+        run(args("manifests", manifests, "artifacts", artifacts));
+
+        assertThat(read().getProperty("bar")).isEqualTo(":linux:1.2.3 SHA-256/bbb");
+    }
+
+    @Test
+    public void an_unversioned_module_resolved_from_a_maven_jar_takes_its_version() throws IOException {
+        Path manifests = manifests("demo.mod");
+        SequencedProperties dependencies = new SequencedProperties();
+        dependencies.setProperty("main/compile/maven/org.example/bar/1.2.3", "resolved/bar.jar SHA-256/bbb");
+        dependencies.setProperty("main/compile/module/bar", "resolved/bar.jar SHA-256/bbb");
+        Path artifacts = artifacts(dependencies);
+
+        run(args("manifests", manifests, "artifacts", artifacts));
+
+        assertThat(read().getProperty("bar")).isEqualTo("1.2.3 SHA-256/bbb");
+    }
+
+    @Test
     public void skips_non_main_groups() throws IOException {
         Path manifests = manifests("demo.mod");
         SequencedProperties dependencies = new SequencedProperties();
