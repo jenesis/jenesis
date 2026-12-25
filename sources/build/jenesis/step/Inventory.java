@@ -123,6 +123,7 @@ public class Inventory implements BuildStep {
                 Path.of(Dependencies.GRAPH),
                 Path.of(Dependencies.LICENSES),
                 Path.of(Dependencies.POMS),
+                Path.of(Dependencies.UPDATED),
                 Path.of(JPackage.PACKAGES),
                 Path.of(JMod.JMODS),
                 Path.of(JLink.RUNTIME),
@@ -171,7 +172,7 @@ public class Inventory implements BuildStep {
         SequencedMap<String, Path> pomFiles = new LinkedHashMap<>();
         SequencedMap<String, String> pomChecksums = new LinkedHashMap<>();
         SequencedMap<String, Path> bomFiles = new LinkedHashMap<>();
-        SequencedMap<String, String> bomValues = new LinkedHashMap<>();
+        SequencedMap<String, String> bomValues = new LinkedHashMap<>(), updated = new LinkedHashMap<>();
         SequencedMap<String, String> attachments = new LinkedHashMap<>(), agents = new LinkedHashMap<>();
         SequencedSet<String> natives = new LinkedHashSet<>();
         boolean self = false;
@@ -319,6 +320,10 @@ public class Inventory implements BuildStep {
                     }
                 }
             }
+            Path updatedFile = folder.resolve(Dependencies.UPDATED);
+            if (Files.isRegularFile(updatedFile)) {
+                SequencedProperties.ofFiles(updatedFile).forEachProperty(updated::putIfAbsent);
+            }
             Path bomsFile = folder.resolve(BOMS);
             if (Files.isRegularFile(folder.resolve(DEPENDENCIES)) && Files.isRegularFile(bomsFile)) {
                 SequencedProperties resolvedBoms = SequencedProperties.ofFiles(bomsFile);
@@ -333,6 +338,7 @@ public class Inventory implements BuildStep {
         }
         String prefix = this.module == null ? prefixOf(path) : this.module + ".";
         SequencedProperties inventory = new SequencedProperties();
+        updated.forEach((key, value) -> inventory.setProperty(prefix + "updated." + key, value));
         if (supplement) {
             writePaths(inventory, context, prefix + "sources", sources.stream()
                     .filter(file -> archived(file.getParent(), file))
@@ -782,6 +788,17 @@ public class Inventory implements BuildStep {
                 }
             });
             return references;
+        }
+
+        public SequencedMap<String, String> updated(String path) {
+            String prefix = prefixOf(path) + "updated.";
+            SequencedMap<String, String> updated = new LinkedHashMap<>();
+            inventories.values().forEach(inventory -> inventory.forEachProperty((key, value) -> {
+                if (key.startsWith(prefix)) {
+                    updated.putIfAbsent(key.substring(prefix.length()), value);
+                }
+            }));
+            return updated;
         }
 
         public SequencedMap<String, String> bomEntries(String path) {

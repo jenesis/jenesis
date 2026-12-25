@@ -23,6 +23,7 @@ import build.jenesis.step.Dependencies;
 import build.jenesis.step.Java;
 import build.jenesis.step.ProcessBuildStep;
 import build.jenesis.step.ProcessHandler;
+import build.jenesis.step.Updates;
 import javax.lang.model.SourceVersion;
 
 public class TestModule implements BuildExecutorModule {
@@ -944,7 +945,12 @@ public class TestModule implements BuildExecutorModule {
         }
         SequencedSet<String> upstream = inherited.sequencedKeySet();
         buildExecutor.addStep(RESOLVED,
-                new Requires(group, resolved, frameworks, Set.copyOf(resolvers.keySet()), observers),
+                new Requires(group,
+                        resolved,
+                        frameworks,
+                        Set.copyOf(resolvers.keySet()),
+                        observers,
+                        dependencies.updates()),
                 upstream);
         SequencedSet<String> resolveInputs = new LinkedHashSet<>(upstream);
         resolveInputs.add(RESOLVED);
@@ -994,7 +1000,8 @@ public class TestModule implements BuildExecutorModule {
                             TestFramework framework,
                             List<TestFramework> frameworks,
                             Set<String> prefixes,
-                            List<ObservabilityEngine> observers) implements BuildStep {
+                            List<ObservabilityEngine> observers,
+                            Updates updates) implements BuildStep {
 
         @Override
         public CompletionStage<BuildStepResult> apply(Executor executor,
@@ -1042,8 +1049,12 @@ public class TestModule implements BuildExecutorModule {
                             versions.putIfAbsent(group + "/" + coordinate, version);
                         }
                     }
+                    if (!updates.versions().isEmpty()) {
+                        updates.runners(group, runners, pinned, folders).store(context.next().resolve(Updates.UPDATES));
+                    }
                 }
             }
+            updates.agents(pinned);
             for (ObservabilityEngine observer : observers) {
                 String agent = observer.name() + ":agent";
                 for (Map.Entry<String, String> entry : observer.coordinates().entrySet()) {

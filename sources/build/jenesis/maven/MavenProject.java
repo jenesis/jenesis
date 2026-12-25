@@ -669,6 +669,7 @@ public class MavenProject implements BuildExecutorModule {
                                     String coord = entry.substring(0, split), version = entry.substring(split + 1);
                                     versions.setProperty(group + "/" + coord, version);
                                 }
+                                versions.store(context.next().resolve(BuildStep.GOVERNED));
                             }
                             String qualified = properties.getProperty("qualifiedDependencies", "");
                             if (!qualified.isEmpty()) {
