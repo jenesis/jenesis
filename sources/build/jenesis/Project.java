@@ -781,7 +781,8 @@ public record Project(
                       two classes and '.*FooTest#method' one method. -Djenesis.test.force=true runs a
                       selection again although nothing changed, and -Djenesis.print.tests=true
                       streams what the tests print.
-                    - After adding or changing a dependency, offer to run `pin` (skill/pinning).
+                    - After adding or changing a dependency, offer to run `pin`; updating one that is
+                      pinned takes -Djenesis.dependency.pin=ignore as well (skill/pinning).
 
                     ## Pages
 
@@ -2743,10 +2744,28 @@ public record Project(
                     coordinate the tree pins at more than one version, which is the signal that a
                     shared version table is overdue. Enforce
                     coverage with -Djenesis.dependency.pin=strict, which fails a resolution reading a
-                    jar or a POM without a pinned checksum; refresh with
-                    -Djenesis.dependency.pin=ignore and the `pin` selector. A checksum says the bytes
-                    did not change since they were vetted, not who produced them; @jenesis.signature
-                    declares the OpenPGP key that signs a coordinate, and -Djenesis.dependency.signature
+                    jar or a POM without a pinned checksum.
+
+                    A pin never moves on its own. To update dependencies, change the version of each
+                    where it is declared - its @jenesis.pin line, dropping the checksum, or its
+                    <version> in the pom.xml - then resolve without the recorded pins and write the
+                    result back:
+
+                      java -Djenesis.dependency.pin=ignore build/jenesis/Make.java pin
+
+                    `ignore` keeps the version of a dependency the project declares itself, so without
+                    the edit nothing declared moves, and `pin` without `ignore` can fail naming the old
+                    version, where the pins of the closure still hold it. Every version only a dependency
+                    brings in is resolved afresh, all over the project: one pinned by hand, as to take
+                    a security fix early, falls back to what the dependencies ask for, so note such pins
+                    first, compare the diff and set them again. To take the newest version of every Maven
+                    coordinate instead, add -Djenesis.resolver.maven=stable, which skips pre-releases
+                    where latest does not. The run verifies no checksum and records what the repository serves, so
+                    review its diff before you commit it.
+
+                    A checksum says the bytes did not change since they were vetted, not who produced
+                    them; @jenesis.signature declares the OpenPGP key that signs a coordinate, and
+                    -Djenesis.dependency.signature
                     checks the detached signature with a local gpg as each artifact is downloaded, so
                     the run that establishes a pin is the run that proves who produced it. The same
                     tag declares a Sigstore identity instead, as Sigstore/<host>/<path>, for a

@@ -110,6 +110,21 @@ public class MavenPomResolverTest {
     }
 
     @Test
+    public void a_declared_version_its_pin_does_not_hold_names_how_to_update() {
+        assertThatThrownBy(() -> mavenPomResolver.dependencies(Runnable::run,
+                "maven",
+                Map.of("maven", mavenRepository),
+                new LinkedHashMap<>(Map.of("group/artifact/2", new LinkedHashSet<>())),
+                new LinkedHashMap<>(Map.of("group/artifact", "1 SHA-256/cafebabe")),
+                new LinkedHashMap<>(),
+                Map.of(),
+                DependencyScope.COMPILE))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Inline version 2 for group/artifact/2 conflicts with managed version 1")
+                .hasMessageContaining("run the pin selector with -Djenesis.dependency.pin=ignore");
+    }
+
+    @Test
     public void managed_rejects_a_version_only_a_dependency_names() throws IOException {
         addAgreeingClosure();
 
