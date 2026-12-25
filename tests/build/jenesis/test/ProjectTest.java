@@ -170,6 +170,32 @@ public class ProjectTest {
     }
 
     @Test
+    public void pin_writes_nothing_where_an_update_names_what_the_project_does_not_resolve() throws IOException {
+        Path declaration = Files.writeString(Files.createDirectories(root.resolve("sources")).resolve("module-info.java"), """
+                /**
+                 * @jenesis.pin gone 1.0
+                 */
+                module example {}
+                """);
+        String before = Files.readString(declaration);
+        Map<String, String> named = new HashMap<>(settings);
+        named.put("pin.retain", "none");
+        Environment unnamed = new Environment(Map.copyOf(named));
+        named.put("pin.update", "org.example/typo");
+
+        assertThatThrownBy(() -> Project.ofEnvironment(new Environment(named), root)
+                .target(root.resolve("target"))
+                .build(Project.PIN))
+                .hasStackTraceContaining("No pin was written")
+                .hasStackTraceContaining("org.example/typo");
+        assertThat(declaration).hasContent(before);
+        Project.ofEnvironment(unnamed, root).target(root.resolve("target")).build(Project.PIN);
+        assertThat(Files.readString(declaration))
+                .as("the same run without the update drops the pin nothing resolves")
+                .doesNotContain("gone");
+    }
+
+    @Test
     public void pin_runs_the_release_dry_and_pins_the_tool_a_release_plugin_resolved() throws IOException {
         Files.writeString(Files.createDirectories(root.resolve("sources")).resolve("module-info.java"), "module example {}");
         Files.writeString(Files.createDirectories(root.resolve("build.jenesis")).resolve("plugin-jreleaser.properties"), "");
