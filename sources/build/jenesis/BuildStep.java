@@ -23,6 +23,7 @@ public interface BuildStep extends Serializable {
             METADATA = "metadata.properties",
             EXCLUSIONS = "exclusions.properties",
             MANAGED = "managed.properties",
+            GOVERNED = "governed.properties",
             OPTIONALS = "optionals.properties",
             SCOPES = "scopes.properties",
             OVERRIDES = "overrides.properties",

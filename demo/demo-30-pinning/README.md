@@ -16,6 +16,7 @@ Run it
     [blocked] tampered: a dependency whose pinned checksum does not match
     [ok]      pinned: rebuilt offline from the artifacts it stored
     [blocked] pinned: offline, with nothing stored to build from
+    [ok]      updated: a pin moved to the version asked for, with its checksum
 
 Three projects, one public dependency
 -------------------------------------
@@ -61,18 +62,43 @@ changed since, not that what you recorded was genuine: an artifact swapped befor
 is frozen as an accepted pin just the same. Who produced the bytes is a different question, which a
 declared signing key or release identity answers.
 
-Refreshing a pin
-----------------
+Updating a dependency
+---------------------
 
-Pins do not float, so a pinned project never picks up a newer version on its own. To refresh
-deliberately:
+Pins do not float, so a pinned project never picks up a newer version on its own. To move a dependency,
+name it to the `pin` selector:
+
+    java -Djenesis.pin.update=org.apache.commons.lang3@3.18.0 build/jenesis/Make.java pin
+
+    [LOWERED]   org.apache.commons/commons-lang3 3.20.0 -> 3.18.0
+
+The demo runs exactly this on a copy of `pinned`, moving down so that it does not depend on what was
+released since; a version that goes up is printed as `[UPDATED]`. Both pin lines of the module are
+rewritten, with the checksums of the new version, and so is the pin of everything the dependency brings
+in. Every other pin holds.
+
+- **Several at once** are separated by commas: `-Djenesis.pin.update=org.slf4j,com.example/lib@2.1`. Each
+  is written as its pin is.
+- **Without a version**, a dependency the project requires moves to its newest release.
+- **In a `pom.xml`**, the `<version>` belongs to the POM: change it there, and name the dependency without
+  one.
+- **A name nothing resolves** fails the run before any pin is written, so a typo changes nothing.
+
+To resolve the whole project afresh instead, change the versions where they are declared and refresh every
+pin:
 
     java -Djenesis.dependency.pin=ignore build/jenesis/Make.java pin
 
-`ignore` drops the existing pins, so versions resolve afresh and the recorded checksums are not
-consulted; `pin` then writes what that resolution found. Run against `tampered` it would heal the
-wrong checksum by replacing it - which is exactly why that run is the one to review before
-committing.
+`ignore` consults no recorded checksum and keeps a pinned version only for what the project declares
+itself, so every version that merely came with a dependency is resolved afresh. Add
+`-Djenesis.resolver.maven=stable` to take the newest version of every dependency that is not a
+pre-release.
+
+Both record what the repository serves, so read the diff before you commit it. A version you pinned for a
+dependency of a dependency, to take a fix early, can fall back to the one that dependency asks for: an
+update prints it as `[LOWERED]`, and you keep it by naming it as well, with its version. Run against
+`tampered`, `ignore` would heal the wrong checksum by replacing it, which is why that run is the one to
+review most closely.
 
 Building offline
 ----------------

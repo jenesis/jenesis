@@ -4,6 +4,7 @@ import module java.base;
 import build.jenesis.Environment.Setting;
 import build.jenesis.docker.DockerizedJava;
 import build.jenesis.maven.MavenDefaultRepository;
+import build.jenesis.maven.MavenDefaultVersionNegotiator;
 import build.jenesis.maven.MavenModuleResolver;
 import build.jenesis.maven.MavenPomResolver;
 import build.jenesis.maven.MavenProject;
@@ -43,6 +44,7 @@ import build.jenesis.step.ProcessHandler;
 import build.jenesis.step.ProjectFiles;
 import build.jenesis.step.ReportStaging;
 import build.jenesis.step.Tree;
+import build.jenesis.step.Updates;
 import javax.lang.model.SourceVersion;
 
 public record Project(
@@ -781,7 +783,8 @@ public record Project(
                       two classes and '.*FooTest#method' one method. -Djenesis.test.force=true runs a
                       selection again although nothing changed, and -Djenesis.print.tests=true
                       streams what the tests print.
-                    - After adding or changing a dependency, offer to run `pin` (skill/pinning).
+                    - After adding or changing a dependency, offer to run `pin`; updating one that is
+                      pinned takes -Djenesis.pin.update=<dependency> beside it (skill/pinning).
 
                     ## Pages
 
@@ -2743,12 +2746,38 @@ public record Project(
                     coordinate the tree pins at more than one version, which is the signal that a
                     shared version table is overdue. Enforce
                     coverage with -Djenesis.dependency.pin=strict, which fails a resolution reading a
-                    jar or a POM without a pinned checksum; refresh with
-                    -Djenesis.dependency.pin=ignore and the `pin` selector. A checksum says the bytes
-                    did not change since they were vetted, not who produced them; @jenesis.signature
-                    declares the OpenPGP key that signs a coordinate, and -Djenesis.dependency.signature
-                    checks the detached signature with a local gpg as each artifact is downloaded, so
-                    the run that establishes a pin is the run that proves who produced it. The same
+                    jar or a POM without a pinned checksum.
+
+                    A pin never moves on its own. To update dependencies, name them, several at once:
+
+                      java -Djenesis.pin.update=org.slf4j,com.example/lib@2.1 build/jenesis/Make.java pin
+
+                    Each is written as its pin is - <module>, <groupId>/<artifactId>, or
+                    <group>/<repository>/<coordinate> - with @<version> for that version and without it
+                    for what it resolves to unpinned: the newest release of one the project requires, and
+                    the version asked for of one another dependency brings in. What it brings in is
+                    resolved with it, and every other pin holds, as does one of a dependency the project
+                    requires itself and you did not name. In a pom.xml, change the <version>
+                    first, or that of the imported BOM, and name the dependency without a version. `pin`
+                    prints every version that went up as [UPDATED] and every one that went down as
+                    [LOWERED], as where a version pinned by hand falls back to what the new release asks
+                    for: name that one with its version beside the other. A name nothing resolves fails
+                    the run before a pin is written. A tool a plugin resolves, in a group as
+                    checkstyle:tool, is not updated this way: delete the pins of its group and run `pin`.
+                    The setting is for a command line only, and no file may hold it.
+
+                    To resolve the whole project afresh instead, change the versions where they are
+                    declared and run `pin` with -Djenesis.dependency.pin=ignore, which keeps the version
+                    of a dependency the project declares itself and drops every other pin, one set by
+                    hand included. -Djenesis.resolver.maven=stable beside it takes the newest version of
+                    every Maven coordinate, skipping the pre-releases latest does not. Either way the run
+                    records what the repository serves, so review its diff before you commit it.
+
+                    A checksum says the bytes did not change since they were vetted, not who produced
+                    them; @jenesis.signature declares the OpenPGP key that signs a coordinate, and
+                    -Djenesis.dependency.signature checks the detached signature with a local gpg as
+                    each artifact is downloaded, so the run that establishes a pin is the run that
+                    proves who produced it. The same
                     tag declares a Sigstore identity instead, as Sigstore/<host>/<path>, for a
                     coordinate that publishes a .sigstore.json: a certificate that named the workflow
                     which built it and lived ten minutes, trusted for the moment a transparency log
@@ -3125,7 +3154,9 @@ public record Project(
                              HashDigestFunction hashFunction,
                              Consumer<String> printing,
                              Palette palette,
-                             ProjectPlugins plugins)
+                             ProjectPlugins plugins,
+                             Updates updates,
+                             Consumer<String> reporting)
             implements BuildExecutorModule {
 
         static PinModule ofEnvironment(Environment environment,
@@ -3151,23 +3182,25 @@ public record Project(
                                  hashFunction,
                                  environment.flag("print.divergence", Setting.PROJECT) ? environment.out() : null,
                                  Palette.ofEnvironment(environment),
-                                 new ProjectPlugins());
+                                 new ProjectPlugins(),
+                                 Updates.ofEnvironment(environment),
+                                 environment.out());
         }
 
         PinModule file(Path file) {
-            return new PinModule(root, fileName, stepFactory, file, groups, provided, hashFunction, printing, palette, plugins);
+            return new PinModule(root, fileName, stepFactory, file, groups, provided, hashFunction, printing, palette, plugins, updates, reporting);
         }
 
         PinModule groups(SequencedSet<String> groups) {
-            return new PinModule(root, fileName, stepFactory, file, groups, provided, hashFunction, printing, palette, plugins);
+            return new PinModule(root, fileName, stepFactory, file, groups, provided, hashFunction, printing, palette, plugins, updates, reporting);
         }
 
         PinModule provided(SequencedSet<Path> provided) {
-            return new PinModule(root, fileName, stepFactory, file, groups, provided, hashFunction, printing, palette, plugins);
+            return new PinModule(root, fileName, stepFactory, file, groups, provided, hashFunction, printing, palette, plugins, updates, reporting);
         }
 
         PinModule plugins(ProjectPlugins plugins) {
-            return new PinModule(root, fileName, stepFactory, file, groups, provided, hashFunction, printing, palette, plugins);
+            return new PinModule(root, fileName, stepFactory, file, groups, provided, hashFunction, printing, palette, plugins, updates, reporting);
         }
 
         @Override
@@ -3194,6 +3227,21 @@ public record Project(
                     }
                 }
             }
+            SequencedSet<String> tooled = new LinkedHashSet<>(released), checked = new LinkedHashSet<>();
+            built.stream()
+                    .filter(key -> Stream.of(ProjectPlugins.PREPROCESS, ProjectPlugins.POSTPROCESS)
+                            .anyMatch(hook -> key.startsWith(BuildExecutorModule.PREVIOUS + BUILD + "/" + hook + "/")))
+                    .forEach(tooled::add);
+            if (!updates.versions().isEmpty()) {
+                SequencedSet<String> resolved = new LinkedHashSet<>(inventories);
+                resolved.addAll(tooled);
+                if (!plugins.resolutions().isEmpty()) {
+                    buildExecutor.addModule("tools", plugins.resolution());
+                    resolved.add("tools");
+                }
+                buildExecutor.addStep("updates", new Updated(updates, paths, reporting, palette), resolved);
+                checked.add("updates");
+            }
             for (String path : paths) {
                 Path declaration = root.resolve(path).resolve(fileName);
                 if (!Files.isRegularFile(declaration)) {
@@ -3204,22 +3252,18 @@ public record Project(
                         step instanceof PinModuleInfo pin
                                 ? file == null ? pin : pin.exported(file.getFileName().toString()).exportedGroups(groups)
                                 : step,
-                        step instanceof PinModuleInfo ? inventories : built);
+                        Stream.concat((step instanceof PinModuleInfo ? inventories : built).stream(), checked.stream()));
             }
             if (file != null) {
                 buildExecutor.addStep("file",
                         new PinFile(paths, file, groups, provided, hashFunction),
-                        inventories);
+                        Stream.concat(inventories.stream(), checked.stream()));
             }
             buildExecutor.addStep("divergence",
                     new Divergence(paths, printing, palette),
                     inventories);
             if (!plugins.resolutions().isEmpty()) {
-                SequencedSet<String> tooled = new LinkedHashSet<>(released);
-                built.stream()
-                        .filter(key -> Stream.of(ProjectPlugins.PREPROCESS, ProjectPlugins.POSTPROCESS)
-                                .anyMatch(hook -> key.startsWith(BuildExecutorModule.PREVIOUS + BUILD + "/" + hook + "/")))
-                        .forEach(tooled::add);
+                tooled.addAll(checked);
                 buildExecutor.addModule("plugins", (pinned, given) -> {
                     pinned.addModule(ProjectPlugins.RESOLVED, plugins.resolution());
                     SequencedSet<String> inputs = new LinkedHashSet<>(List.of(ProjectPlugins.RESOLVED));
@@ -3307,6 +3351,98 @@ public record Project(
             SequencedProperties written = new SequencedProperties();
             pins.forEach(written::setProperty);
             written.store(file);
+            return CompletableFuture.completedStage(new BuildStepResult().cached(false));
+        }
+    }
+
+    private static final class Updated implements BuildStep {
+
+        private final Updates updates;
+        private final SequencedSet<String> paths;
+        private final transient Consumer<String> printing;
+        private final transient Palette palette;
+
+        private Updated(Updates updates, SequencedSet<String> paths, Consumer<String> printing, Palette palette) {
+            this.updates = updates;
+            this.paths = paths;
+            this.printing = printing;
+            this.palette = palette;
+        }
+
+        @Override
+        public boolean shouldRun(SequencedMap<String, BuildStepArgument> arguments) {
+            return true;
+        }
+
+        @Override
+        public CompletionStage<BuildStepResult> apply(Executor executor,
+                                                      BuildStepContext context,
+                                                      SequencedMap<String, BuildStepArgument> arguments)
+                throws IOException {
+            SequencedMap<String, String> updated = new TreeMap<>();
+            Inventory.Inventories inventories = Inventory.Inventories.read(arguments.values());
+            paths.forEach(path -> updated.putAll(inventories.updated(path)));
+            for (BuildStepArgument argument : arguments.values()) {
+                Path file = argument.removed() ? null : argument.folder().resolve(Dependencies.UPDATED);
+                if (file != null && Files.isRegularFile(file)) {
+                    SequencedProperties.ofFiles(file).forEachProperty(updated::put);
+                }
+            }
+            List<String> unknown = updates.versions().sequencedKeySet().stream()
+                    .filter(name -> !updated.containsKey(Updates.NAMED + name))
+                    .toList();
+            if (!unknown.isEmpty()) {
+                SequencedSet<String> resolved = new TreeSet<>();
+                for (String path : paths) {
+                    inventories.closure(path).sequencedKeySet().stream()
+                            .map(key -> key.substring(0, key.lastIndexOf('/')))
+                            .forEach(resolved::add);
+                }
+                throw new IllegalArgumentException("No pin was written, as jenesis.pin.update names what this build"
+                        + " does not resolve itself: " + unknown.stream()
+                                .map(name -> resolved.contains(name)
+                                        ? name + " (a plugin resolves it: to update it, delete the pins of the group "
+                                                + name.substring(0, name.indexOf('/')) + " and run pin)"
+                                        : resolved.stream()
+                                                .filter(key -> key.endsWith(name.substring(name.indexOf('/'))))
+                                                .findFirst()
+                                                .map(key -> name + " (did you mean " + key + "?)")
+                                                .orElse(name))
+                                .collect(Collectors.joining(", "))
+                        + " - name a dependency as its pin does: <module>, <groupId>/<artifactId>, or"
+                        + " <group>/<repository>/<coordinate>");
+            }
+            Set<String> changed = new HashSet<>();
+            updated.sequencedKeySet().stream()
+                    .filter(key -> key.startsWith(Updates.CHANGED))
+                    .map(key -> key.substring(Updates.CHANGED.length()))
+                    .forEach(changed::add);
+            updated.forEach((key, value) -> {
+                if (key.startsWith(Updates.NAMED) && !changed.contains(value.substring(0, value.lastIndexOf(' ')))) {
+                    printing.accept("%s%-11s%s %s".formatted(palette.info(),
+                            "[UNCHANGED]",
+                            palette.reset(),
+                            value.substring(value.indexOf('/') + 1)));
+                }
+            });
+            updated.forEach((key, value) -> {
+                if (!key.startsWith(Updates.CHANGED)) {
+                    return;
+                }
+                int slash = key.indexOf('/', Updates.CHANGED.length()), space = value.indexOf(' ');
+                String group = key.substring(Updates.CHANGED.length(), slash),
+                        previous = value.substring(0, space),
+                        version = value.substring(space + 1);
+                boolean lowered = MavenDefaultVersionNegotiator.compareVersions(version, previous) < 0;
+                printing.accept("%s%-11s%s %s %s -> %s%s".formatted(
+                        lowered ? palette.warning() : palette.status(),
+                        lowered ? "[LOWERED]" : "[UPDATED]",
+                        palette.reset(),
+                        key.substring(slash + 1),
+                        previous,
+                        version,
+                        group.equals("main") ? "" : " (" + group + ")"));
+            });
             return CompletableFuture.completedStage(new BuildStepResult().cached(false));
         }
     }
@@ -4924,6 +5060,7 @@ public record Project(
                 pin.checksum|true|Record content checksums in the pins that the pin selector writes
                 pin.bom|keep|keep|flatten: whether pinning keeps BOM references or resolves them away
                 pin.retain|groups|groups|all|none: which pins no closure resolved a refresh keeps - those of groups it did not resolve, all, or none
+                pin.update||Comma-separated dependencies the pin selector updates with everything each brings in, every other pin held: each named as its pin is, <module>, <groupId>/<artifactId> or <group>/<repository>/<coordinate>, with @<version> for that version and without it for what an unpinned one resolves to; a pom.xml states its versions itself, so change one there and name it without a version; on the command line only
                 platform.<token>||true adds a platform token and false removes one, selecting guarded pins
                 variable.<key>||What a value @<key> or @<key>/<default> in a process-<tool>.properties, environment-<tool>.properties or plugin-<name>.properties stands for, and so part of the key of every step it reaches; @@ writes a literal @
                 plugin.<name>|true|false leaves out the plugin <name> that jenesis.plugins.properties names, which resolves and runs as plugin.<name> beside an official plugin of its name; an official plugin is switched by the part of the build it belongs to instead, as listed below
