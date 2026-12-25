@@ -2760,14 +2760,14 @@ public record Project(
                     a security fix early, falls back to what the dependencies ask for, so note such pins
                     first, compare the diff and set them again. To take the newest version of every Maven
                     coordinate instead, add -Djenesis.resolver.maven=stable, which skips pre-releases
-                    where latest does not. The run verifies no checksum and records what the repository serves, so
-                    review its diff before you commit it.
+                    where latest does not. The run verifies no checksum and records what the
+                    repository serves, so review its diff before you commit it.
 
                     A checksum says the bytes did not change since they were vetted, not who produced
                     them; @jenesis.signature declares the OpenPGP key that signs a coordinate, and
-                    -Djenesis.dependency.signature
-                    checks the detached signature with a local gpg as each artifact is downloaded, so
-                    the run that establishes a pin is the run that proves who produced it. The same
+                    -Djenesis.dependency.signature checks the detached signature with a local gpg as
+                    each artifact is downloaded, so the run that establishes a pin is the run that
+                    proves who produced it. The same
                     tag declares a Sigstore identity instead, as Sigstore/<host>/<path>, for a
                     coordinate that publishes a .sigstore.json: a certificate that named the workflow
                     which built it and lived ten minutes, trusted for the moment a transparency log
