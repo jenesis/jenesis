@@ -237,7 +237,7 @@ public class PinModuleInfo implements BuildStep {
         Predicate<String> retained = retain.retains(groups);
         for (Path file : moduleInfoFiles) {
             SequencedSet<String> carried = new TreeSet<>();
-            updateModuleInfo(file, entries, covered, internal, retained, references, flatten, platform, carried);
+            updateModuleInfo(file, entries, closure.sequencedKeySet(), covered, internal, retained, references, flatten, platform, carried);
             if (printing != null && !carried.isEmpty()) {
                 printing.accept("%s%-11s%s %s".formatted(
                         palette.warning(),
@@ -264,6 +264,63 @@ public class PinModuleInfo implements BuildStep {
     }
 
     private record Comment(int start, int end, String prefix, List<Tag> tags) {
+
+        private SequencedMap<String, String> aliased(SequencedMap<String, String> entries,
+                                                     SequencedSet<String> closure,
+                                                     Platform platform) {
+            SequencedMap<String, String> aliased = new TreeMap<>(entries);
+            for (Tag alias : tags) {
+                if (!alias.name().equals("jenesis.alias")) {
+                    continue;
+                }
+                String target = ModuleInfoParser.alias("@jenesis.alias", alias.token(), alias.rest(), false);
+                String[] segments = target.split("/");
+                if (!Resolver.base(segments[0]).equals("maven")) {
+                    continue;
+                }
+                String token = segments[0].equals("maven") && segments.length == 3
+                        ? segments[1] + "/" + segments[2]
+                        : "main/" + target;
+                for (String pinned : List.of(token, alias.token())) {
+                    String selected = selected(expand(pinned), platform);
+                    if (selected == null) {
+                        continue;
+                    }
+                    if (selected.startsWith(":")) {
+                        String qualifier = selected.split(" ")[0].substring(1);
+                        int divider = qualifier.indexOf(':');
+                        String classifier = divider < 0 ? qualifier : qualifier.substring(0, divider);
+                        String coordinate = "main/" + target + (segments.length == 3 ? "/jar/" : "/") + classifier;
+                        String resolved = entries.get(coordinate);
+                        if (resolved != null || closure.stream().anyMatch(key -> key.startsWith(coordinate + "/"))) {
+                            aliased.remove(coordinate);
+                            aliased.remove(token);
+                            aliased.put(pinned, ":" + classifier + (resolved == null ? "" : ":" + resolved));
+                        }
+                    }
+                    break;
+                }
+            }
+            return aliased;
+        }
+
+        private String selected(String key, Platform platform) {
+            String fallback = null;
+            SequencedMap<String, String> guarded = new LinkedHashMap<>();
+            for (Tag pin : tags) {
+                if (!pin.name().equals("jenesis.pin") || pin.token().isEmpty() || !expand(pin.token()).equals(key)) {
+                    continue;
+                }
+                int bracket = pin.rest().endsWith(")") ? pin.rest().lastIndexOf('(') : -1;
+                if (bracket > 0) {
+                    guarded.put(pin.rest().substring(bracket + 1, pin.rest().length() - 1),
+                            pin.rest().substring(0, bracket).trim());
+                } else {
+                    fallback = pin.rest();
+                }
+            }
+            return platform.select(key, fallback, guarded);
+        }
     }
 
     private record Located(int moduleStart, Comment comment) {
@@ -335,6 +392,7 @@ public class PinModuleInfo implements BuildStep {
 
     private static void updateModuleInfo(Path file,
                                          SequencedMap<String, String> entries,
+                                         SequencedSet<String> closure,
                                          Set<String> covered,
                                          Set<String> internal,
                                          Predicate<String> retained,
@@ -362,7 +420,7 @@ public class PinModuleInfo implements BuildStep {
                     + rewriteJavadoc(existing.substring(comment.start(), comment.end()),
                             comment.prefix(),
                             comment.tags(),
-                            entries,
+                            comment.aliased(entries, closure, platform),
                             covered,
                             internal,
                             retained,

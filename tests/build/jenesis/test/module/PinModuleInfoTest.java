@@ -529,6 +529,129 @@ public class PinModuleInfoTest {
     }
 
     @Test
+    public void refreshes_the_classified_pin_of_an_aliased_artifact_in_the_form_the_alias_reads() throws IOException {
+        Path file = root.resolve("module-info.java");
+        Files.writeString(file, """
+                /**
+                 * @jenesis.alias natives.lib org.example/native-lib
+                 * @jenesis.pin org.example/native-lib :linux:1.2.2
+                 */
+                module foo {
+                  requires natives.lib;
+                }
+                """);
+        writeResolved(Map.of("maven/org.example/native-lib/jar/linux", "1.2.3 SHA-256/cafebabe"));
+        assertThat(run(file)).isEqualTo("""
+                /**
+                 * @jenesis.alias natives.lib org.example/native-lib
+                 * @jenesis.pin org.example/native-lib :linux:1.2.3 SHA-256/cafebabe
+                 */
+                module foo {
+                  requires natives.lib;
+                }
+                """);
+    }
+
+    @Test
+    public void adds_the_version_to_a_pin_that_selects_the_classifier_of_an_aliased_artifact_alone() throws IOException {
+        Path file = root.resolve("module-info.java");
+        Files.writeString(file, """
+                /**
+                 * @jenesis.alias natives.lib org.example/native-lib
+                 * @jenesis.pin org.example/native-lib :linux
+                 */
+                module foo {
+                  requires natives.lib;
+                }
+                """);
+        writeResolved(Map.of("maven/org.example/native-lib/jar/linux", "1.2.3 SHA-256/cafebabe"));
+        assertThat(run(file)).isEqualTo("""
+                /**
+                 * @jenesis.alias natives.lib org.example/native-lib
+                 * @jenesis.pin org.example/native-lib :linux:1.2.3 SHA-256/cafebabe
+                 */
+                module foo {
+                  requires natives.lib;
+                }
+                """);
+    }
+
+    @Test
+    public void refreshes_a_classified_pin_that_names_the_alias() throws IOException {
+        Path file = root.resolve("module-info.java");
+        Files.writeString(file, """
+                /**
+                 * @jenesis.alias natives.lib org.example/native-lib
+                 * @jenesis.pin natives.lib :linux:1.2.2
+                 */
+                module foo {
+                  requires natives.lib;
+                }
+                """);
+        writeResolved(Map.of("maven/org.example/native-lib/jar/linux", "1.2.3 SHA-256/cafebabe"));
+        assertThat(run(file)).isEqualTo("""
+                /**
+                 * @jenesis.alias natives.lib org.example/native-lib
+                 * @jenesis.pin natives.lib :linux:1.2.3 SHA-256/cafebabe
+                 */
+                module foo {
+                  requires natives.lib;
+                }
+                """);
+    }
+
+    @Test
+    public void refreshes_the_guarded_classified_pin_of_an_aliased_artifact_on_the_matching_platform() throws IOException {
+        Path file = root.resolve("module-info.java");
+        Files.writeString(file, """
+                /**
+                 * @jenesis.alias natives.lib org.example/native-lib
+                 * @jenesis.pin org.example/native-lib 1.0 SHA-256/beef
+                 * @jenesis.pin org.example/native-lib :linux:1.2.2 (linux)
+                 */
+                module foo {
+                  requires natives.lib;
+                }
+                """);
+        writeResolved(Map.of("maven/org.example/native-lib/jar/linux", "1.2.3 SHA-256/cafebabe"));
+        assertThat(run(file, new Platform(new TreeSet<>(Set.of("linux"))))).isEqualTo("""
+                /**
+                 * @jenesis.alias natives.lib org.example/native-lib
+                 * @jenesis.pin org.example/native-lib 1.0 SHA-256/beef
+                 * @jenesis.pin org.example/native-lib :linux:1.2.3 SHA-256/cafebabe (linux)
+                 */
+                module foo {
+                  requires natives.lib;
+                }
+                """);
+    }
+
+    @Test
+    public void keeps_the_classifier_an_aliased_artifact_selects_where_a_bom_supplies_its_version() throws IOException {
+        Path file = root.resolve("module-info.java");
+        Files.writeString(file, """
+                /**
+                 * @jenesis.alias natives.lib org.example/native-lib
+                 * @jenesis.pin org.example/native-lib :linux:1.2.2
+                 */
+                module foo {
+                  requires natives.lib;
+                }
+                """);
+        writeResolved(Map.of("maven/org.example/native-lib/jar/linux", "1.2.3 SHA-256/cafebabe"));
+        writeBomEntries(Map.of("main/maven/org.example/native-lib/jar/linux", "1.2.3 SHA-256/cafebabe"));
+        assertThat(run(file)).isEqualTo("""
+                /**
+                 * @jenesis.alias natives.lib org.example/native-lib
+                 * @jenesis.pin org.example/native-lib :linux
+                 */
+                module foo {
+                  requires natives.lib;
+                }
+                """);
+    }
+
+    @Test
     public void pins_classified_module_in_tool_group() throws IOException {
         Path file = root.resolve("module-info.java");
         Files.writeString(file, """
