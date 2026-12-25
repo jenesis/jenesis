@@ -23,6 +23,8 @@ public class MavenPomResolver implements MavenResolver {
 
     private static final String NAMESPACE_4_0_0 = "http://maven.apache.org/POM/4.0.0",
             NAMESPACE_4_1_0 = "http://maven.apache.org/POM/4.1.0";
+    private static final String STALE_PIN = " (to update a pinned dependency, change its version where it is declared and"
+            + " run the pin selector with -Djenesis.dependency.pin=ignore)";
     private static final Set<String> IMPLICITS = Set.of("groupId", "artifactId", "version", "packaging");
     private static final Set<String> ACTIVATIONS = Set.of("jdk", "os", "activeByDefault");
     private static final Set<String> PROCESSORS = Set.of("processor", "classpath-processor", "modular-processor");
@@ -185,7 +187,8 @@ public class MavenPomResolver implements MavenResolver {
                                 + " for "
                                 + coordinate
                                 + " conflicts with managed version "
-                                + managed.version());
+                                + managed.version()
+                                + STALE_PIN);
                     }
                     checksum = managed.checksum();
                 }
@@ -2096,7 +2099,8 @@ public class MavenPomResolver implements MavenResolver {
                     + " for "
                     + key.groupId() + ":" + key.artifactId()
                     + " conflicts with pinned version "
-                    + declared.version());
+                    + declared.version()
+                    + STALE_PIN);
         }
         if (pinned.checksum() != null
                 && declared.checksum() != null
