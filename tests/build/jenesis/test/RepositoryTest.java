@@ -430,6 +430,12 @@ public class RepositoryTest {
     }
 
     @Test
+    public void a_connection_rides_out_an_outage_of_several_seconds_by_default() {
+        assertThat(new Repository.Connection())
+                .isEqualTo(new Repository.Connection(4, Duration.ofMillis(500), false, 10_000, 30_000, false));
+    }
+
+    @Test
     public void connection_defaults_read_the_keys_they_are_given() {
         assertThat(Repository.Connection.ofEnvironment(new Environment(Map.of("repository.retries", "7", "repository.backoff", "9", "repository.read", "5000"))))
                 .isEqualTo(new Repository.Connection(7, Duration.ofMillis(9), false, 10_000, 5_000, false));
