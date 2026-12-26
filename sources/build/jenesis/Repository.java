@@ -846,8 +846,8 @@ public interface Repository {
         }
 
         private Connection(Environment environment) {
-            this(environment.number("repository.retries", 2, Setting.PROJECT),
-                 Duration.ofMillis(environment.number("repository.backoff", 125, Setting.PROJECT)),
+            this(environment.number("repository.retries", 4, Setting.PROJECT),
+                 Duration.ofMillis(environment.number("repository.backoff", 500, Setting.PROJECT)),
                  environment.flag("repository.insecure", Setting.MACHINE),
                  environment.number("repository.connect", 10_000, Setting.PROJECT),
                  environment.number("repository.read", 30_000, Setting.PROJECT),

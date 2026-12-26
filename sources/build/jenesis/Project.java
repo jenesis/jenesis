@@ -4928,8 +4928,8 @@ public record Project(
                 variable.<key>||What a value @<key> or @<key>/<default> in a process-<tool>.properties, environment-<tool>.properties or plugin-<name>.properties stands for, and so part of the key of every step it reaches; @@ writes a literal @
                 plugin.<name>|true|false leaves out the plugin <name> that jenesis.plugins.properties names, which resolves and runs as plugin.<name> beside an official plugin of its name; an official plugin is switched by the part of the build it belongs to instead, as listed below
                 repository.insecure|false|Allow plaintext http:// repositories, and over https accept a certificate that does not verify, as a self-signed one; only the command line or ~/.jenesis/jenesis.properties may allow it, never a file a project provides
-                repository.retries|2|Retries after a failed fetch; 0 disables
-                repository.backoff|125|Initial retry backoff in milliseconds, doubling per attempt
+                repository.retries|4|Retries after a failed fetch; 0 disables
+                repository.backoff|500|Initial retry backoff in milliseconds, doubling per attempt
                 repository.connect|10000|Connect timeout for a repository fetch, in milliseconds
                 repository.read|30000|Read timeout for a repository fetch, in milliseconds
                 repository.offline|false|Download nothing: every module, artifact, checksum and key comes from the pinned artifacts, the local Maven repository or the local module folder, Maven metadata an earlier resolution stored beside the pinned artifacts answers a version range at the versions it named then, a fetch that would need the network fails the build naming what was missing, no domain is asked for its discovery file, whose answer an earlier build kept is read whatever its age, a locally cached Maven file is trusted without its remote checksum, the remote build cache at jenesis.cache.uri is skipped, and a vulnerability lookup or a release fails the build
