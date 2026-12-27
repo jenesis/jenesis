@@ -517,7 +517,7 @@ public class Dependencies implements BuildExecutorModule {
                         int slash = alias.getValue().indexOf('/');
                         String repository = alias.getValue().substring(0, slash),
                                 target = alias.getValue().substring(slash + 1);
-                        merge(aliasTargets, alias.getKey(), target, LOCAL);
+                        merge(aliasTargets, alias.getKey(), target, "a local @jenesis.alias declaration");
                         String named = pins.getOrDefault(byRepository.getKey(), Collections.emptyNavigableMap())
                                 .get(alias.getKey());
                         if (named != null) {
@@ -1553,8 +1553,6 @@ public class Dependencies implements BuildExecutorModule {
     private static String text(String value) {
         return value == null ? "" : value;
     }
-
-    private static final String LOCAL = "a local @jenesis.alias declaration";
 
     private record Alias(String token, String origin) {
     }
