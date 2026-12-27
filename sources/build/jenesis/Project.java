@@ -3389,7 +3389,7 @@ public record Project(
                 }
             }
             List<String> unknown = updates.versions().sequencedKeySet().stream()
-                    .filter(name -> !updated.containsKey(Updates.NAMED + name))
+                    .filter(name -> !updated.containsKey("named/" + name))
                     .toList();
             if (!unknown.isEmpty()) {
                 SequencedSet<String> resolved = new TreeSet<>();
@@ -3414,11 +3414,11 @@ public record Project(
             }
             Set<String> changed = new HashSet<>();
             updated.sequencedKeySet().stream()
-                    .filter(key -> key.startsWith(Updates.CHANGED))
-                    .map(key -> key.substring(Updates.CHANGED.length()))
+                    .filter(key -> key.startsWith("changed/"))
+                    .map(key -> key.substring("changed/".length()))
                     .forEach(changed::add);
             updated.forEach((key, value) -> {
-                if (key.startsWith(Updates.NAMED) && !changed.contains(value.substring(0, value.lastIndexOf(' ')))) {
+                if (key.startsWith("named/") && !changed.contains(value.substring(0, value.lastIndexOf(' ')))) {
                     printing.accept("%s%-11s%s %s".formatted(palette.info(),
                             "[UNCHANGED]",
                             palette.reset(),
@@ -3426,11 +3426,11 @@ public record Project(
                 }
             });
             updated.forEach((key, value) -> {
-                if (!key.startsWith(Updates.CHANGED)) {
+                if (!key.startsWith("changed/")) {
                     return;
                 }
-                int slash = key.indexOf('/', Updates.CHANGED.length()), space = value.indexOf(' ');
-                String group = key.substring(Updates.CHANGED.length(), slash),
+                int slash = key.indexOf('/', "changed/".length()), space = value.indexOf(' ');
+                String group = key.substring("changed/".length(), slash),
                         previous = value.substring(0, space),
                         version = value.substring(space + 1);
                 boolean lowered = MavenDefaultVersionNegotiator.compareVersions(version, previous) < 0;
