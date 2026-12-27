@@ -185,7 +185,9 @@ public class MavenPomResolver implements MavenResolver {
                                 + " for "
                                 + coordinate
                                 + " conflicts with managed version "
-                                + managed.version());
+                                + managed.version()
+                                + " (to update a pinned dependency, change its version where it is declared and"
+                                + " run the pin selector with -Djenesis.dependency.pin=ignore)");
                     }
                     checksum = managed.checksum();
                 }
@@ -2096,7 +2098,9 @@ public class MavenPomResolver implements MavenResolver {
                     + " for "
                     + key.groupId() + ":" + key.artifactId()
                     + " conflicts with pinned version "
-                    + declared.version());
+                    + declared.version()
+                    + " (to update a pinned dependency, change its version where it is declared and"
+                    + " run the pin selector with -Djenesis.dependency.pin=ignore)");
         }
         if (pinned.checksum() != null
                 && declared.checksum() != null

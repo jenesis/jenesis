@@ -61,18 +61,26 @@ changed since, not that what you recorded was genuine: an artifact swapped befor
 is frozen as an accepted pin just the same. Who produced the bytes is a different question, which a
 declared signing key or release identity answers.
 
-Refreshing a pin
-----------------
+Updating a dependency
+---------------------
 
-Pins do not float, so a pinned project never picks up a newer version on its own. To refresh
-deliberately:
+Pins do not float, so a pinned project never picks up a newer version on its own. To move a dependency,
+change its version where it is declared - here in the `@jenesis.pin` line of the module, without the
+checksum, and in a `pom.xml` in its `<version>` - and then refresh the pins:
 
     java -Djenesis.dependency.pin=ignore build/jenesis/Make.java pin
 
-`ignore` drops the existing pins, so versions resolve afresh and the recorded checksums are not
-consulted; `pin` then writes what that resolution found. Run against `tampered` it would heal the
-wrong checksum by replacing it - which is exactly why that run is the one to review before
-committing.
+`ignore` consults no recorded checksum and keeps a pinned version only for what the project declares
+itself, so every version that merely came with a dependency is resolved afresh, and `pin` writes what
+that resolution found. Two things follow:
+
+- Without the edit, no declared dependency moves. Add `-Djenesis.resolver.maven=stable` to take the
+  newest version of every one that is not a pre-release.
+- A version you pinned for a dependency of a dependency, to take a fix early, falls back to the one that
+  dependency asks for. Compare the diff, and set it again where you still need it.
+
+Run against `tampered`, the command would heal the wrong checksum by replacing it - which is exactly why
+that run is the one to review before committing.
 
 Building offline
 ----------------

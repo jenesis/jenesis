@@ -700,7 +700,8 @@ public class MavenModuleResolverTest {
         assertThatThrownBy(() -> resolve(discovery, pins))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Pinned version 2.0 for org.example:example-core")
-                .hasMessageContaining("conflicts with pinned version 1.0");
+                .hasMessageContaining("conflicts with pinned version 1.0")
+                .hasMessageContaining("run the pin selector with -Djenesis.dependency.pin=ignore");
     }
 
     static List<Arguments> pinningModes() {
