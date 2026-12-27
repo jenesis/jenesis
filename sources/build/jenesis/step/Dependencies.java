@@ -32,7 +32,8 @@ public class Dependencies implements BuildExecutorModule {
             RESOLUTION = "resolution.properties",
             MODULAR = "modular.properties",
             UNPINNED = "unpinned.properties",
-            POMS = "poms.properties";
+            POMS = "poms.properties",
+            UPDATED = "updated.properties";
     public static final String RESOLVED = "resolved/", MODULAR_PATH = "modular/";
     public static final String RESOLVE = "resolve", PINNED = "pinned", SIGNATURES = "signatures";
     public static final Set<String> PROCESSOR_PATH = Set.of("javac", "plugin");
@@ -41,6 +42,7 @@ public class Dependencies implements BuildExecutorModule {
     private final Map<String, Resolver> resolvers;
     private final Signatures signatures;
     private final Pinning pinning;
+    private final Updates updates;
     private final String group;
     private final PathPlacement pathPlacement;
     private final OffsetDateTime timestamp;
@@ -52,6 +54,7 @@ public class Dependencies implements BuildExecutorModule {
                 resolvers,
                 new Signatures(repositories),
                 null,
+                new Updates(Collections.emptyNavigableMap()),
                 null,
                 PathPlacement.INFERRED,
                 BuildStep.timestamp(),
@@ -66,6 +69,7 @@ public class Dependencies implements BuildExecutorModule {
                 resolvers,
                 Signatures.ofEnvironment(environment, repositories),
                 Pinning.ofEnvironment(environment),
+                Updates.ofEnvironment(environment),
                 null,
                 PathPlacement.INFERRED,
                 BuildStep.timestamp(environment),
@@ -77,6 +81,7 @@ public class Dependencies implements BuildExecutorModule {
                          Map<String, Resolver> resolvers,
                          Signatures signatures,
                          Pinning pinning,
+                         Updates updates,
                          String group,
                          PathPlacement pathPlacement,
                          OffsetDateTime timestamp,
@@ -86,6 +91,7 @@ public class Dependencies implements BuildExecutorModule {
         this.resolvers = resolvers;
         this.signatures = signatures;
         this.pinning = pinning;
+        this.updates = updates;
         this.group = group;
         this.pathPlacement = pathPlacement;
         this.timestamp = timestamp;
@@ -98,6 +104,7 @@ public class Dependencies implements BuildExecutorModule {
                 resolvers,
                 signatures.repositories(repositories),
                 pinning,
+                updates,
                 group,
                 pathPlacement,
                 timestamp,
@@ -106,31 +113,39 @@ public class Dependencies implements BuildExecutorModule {
     }
 
     public Dependencies resolvers(Map<String, Resolver> resolvers) {
-        return new Dependencies(repositories, resolvers, signatures, pinning, group, pathPlacement, timestamp, printing, palette);
+        return new Dependencies(repositories, resolvers, signatures, pinning, updates, group, pathPlacement, timestamp, printing, palette);
     }
 
     public Dependencies signatures(Signatures signatures) {
-        return new Dependencies(repositories, resolvers, signatures, pinning, group, pathPlacement, timestamp, printing, palette);
+        return new Dependencies(repositories, resolvers, signatures, pinning, updates, group, pathPlacement, timestamp, printing, palette);
     }
 
     public Dependencies pinning(Pinning pinning) {
-        return new Dependencies(repositories, resolvers, signatures, pinning, group, pathPlacement, timestamp, printing, palette);
+        return new Dependencies(repositories, resolvers, signatures, pinning, updates, group, pathPlacement, timestamp, printing, palette);
+    }
+
+    public Dependencies updates(Updates updates) {
+        return new Dependencies(repositories, resolvers, signatures, pinning, updates, group, pathPlacement, timestamp, printing, palette);
+    }
+
+    public Updates updates() {
+        return updates;
     }
 
     public Dependencies group(String group) {
-        return new Dependencies(repositories, resolvers, signatures, pinning, group, pathPlacement, timestamp, printing, palette);
+        return new Dependencies(repositories, resolvers, signatures, pinning, updates, group, pathPlacement, timestamp, printing, palette);
     }
 
     public Dependencies pathPlacement(PathPlacement pathPlacement) {
-        return new Dependencies(repositories, resolvers, signatures, pinning, group, pathPlacement, timestamp, printing, palette);
+        return new Dependencies(repositories, resolvers, signatures, pinning, updates, group, pathPlacement, timestamp, printing, palette);
     }
 
     public Dependencies timestamp(OffsetDateTime timestamp) {
-        return new Dependencies(repositories, resolvers, signatures, pinning, group, pathPlacement, timestamp, printing, palette);
+        return new Dependencies(repositories, resolvers, signatures, pinning, updates, group, pathPlacement, timestamp, printing, palette);
     }
 
     public Dependencies printing(Consumer<String> printing, Palette palette) {
-        return new Dependencies(repositories, resolvers, signatures, pinning, group, pathPlacement, timestamp, printing, palette);
+        return new Dependencies(repositories, resolvers, signatures, pinning, updates, group, pathPlacement, timestamp, printing, palette);
     }
 
     public static SequencedMap<String, String> bomEntries(SequencedProperties properties, String group) {
@@ -145,13 +160,14 @@ public class Dependencies implements BuildExecutorModule {
                 new Resolve(repositories,
                         resolvers,
                         pinning == Pinning.STRICT ? null : pinning,
+                        updates,
                         group,
                         pathPlacement,
                         printing,
                         palette,
                         timestamp),
                 inherited.sequencedKeySet());
-        buildExecutor.addStep(PINNED, new Pinned(pinning == Pinning.STRICT), RESOLVE);
+        buildExecutor.addStep(PINNED, new Pinned(pinning == Pinning.STRICT && updates.versions().isEmpty()), RESOLVE);
         SequencedSet<String> verified = new LinkedHashSet<>();
         verified.add(RESOLVE);
         verified.addAll(inherited.sequencedKeySet());
@@ -168,6 +184,7 @@ public class Dependencies implements BuildExecutorModule {
         private final transient Map<String, Repository> repositories;
         private final Map<String, Resolver> resolvers;
         private final Pinning pinning;
+        private final Updates updates;
         private final String group;
         private final PathPlacement pathPlacement;
         private final OffsetDateTime timestamp;
@@ -177,6 +194,7 @@ public class Dependencies implements BuildExecutorModule {
         private Resolve(Map<String, Repository> repositories,
                         Map<String, Resolver> resolvers,
                         Pinning pinning,
+                        Updates updates,
                         String group,
                         PathPlacement pathPlacement,
                         Consumer<String> printing,
@@ -185,6 +203,7 @@ public class Dependencies implements BuildExecutorModule {
             this.repositories = repositories;
             this.resolvers = resolvers;
             this.pinning = pinning;
+            this.updates = updates;
             this.group = group;
             this.pathPlacement = pathPlacement;
             this.timestamp = timestamp;
@@ -222,6 +241,8 @@ public class Dependencies implements BuildExecutorModule {
             return arguments.values().stream().anyMatch(argument -> argument.hasChanged(
                     Path.of(REQUIRES),
                     Path.of(VERSIONS),
+                    Path.of(GOVERNED),
+                    Path.of(Updates.UPDATES),
                     Path.of(ALIASES),
                     Path.of(BOMS),
                     Path.of(EXCLUSIONS),
@@ -278,6 +299,8 @@ public class Dependencies implements BuildExecutorModule {
             SequencedMap<String, SequencedMap<String, SequencedMap<String, SequencedSet<String>>>> managedExclusions = new LinkedHashMap<>();
             SequencedMap<String, SequencedMap<String, SequencedMap<String, SequencedMap<String, Set<DependencyScope>>>>> declaredScopes = new LinkedHashMap<>();
             SequencedMap<String, String> variants = new TreeMap<>();
+            SequencedMap<String, String> governed = new LinkedHashMap<>();
+            Updates updates = this.updates;
             Set<String> handed = new HashSet<>();
             for (BuildStepArgument argument : arguments.values()) {
                 if (argument.removed()) {
@@ -322,6 +345,13 @@ public class Dependencies implements BuildExecutorModule {
                                 .computeIfAbsent(key.substring(first + 1, second), _ -> new LinkedHashMap<>())
                                 .putIfAbsent(key.substring(second + 1), properties.getProperty(key));
                     }
+                }
+                Path governedFile = argument.folder().resolve(GOVERNED), updatesFile = argument.folder().resolve(Updates.UPDATES);
+                if (Files.exists(governedFile) && !this.updates.versions().isEmpty()) {
+                    SequencedProperties.ofFiles(governedFile).forEachProperty(governed::putIfAbsent);
+                }
+                if (Files.exists(updatesFile)) {
+                    updates = updates.following(SequencedProperties.ofFiles(updatesFile));
                 }
                 Path aliasesFile = argument.folder().resolve(ALIASES);
                 if (Files.exists(aliasesFile)) {
@@ -727,6 +757,9 @@ public class Dependencies implements BuildExecutorModule {
                     }
                     for (Map.Entry<String, String> entry : bom.entries().entrySet()) {
                         String key = group + "/" + entry.getKey();
+                        if (!updates.versions().isEmpty()) {
+                            governed.putIfAbsent(key, entry.getValue());
+                        }
                         merged.put(key, entry.getValue());
                         if (bom.verifiable()) {
                             covering.put(key, entry.getValue());
@@ -775,7 +808,7 @@ public class Dependencies implements BuildExecutorModule {
             }
             SequencedMap<String, String> modules = new LinkedHashMap<>();
             SequencedMap<String, Boolean> explicit = new LinkedHashMap<>();
-            SequencedProperties graph = new SequencedProperties();
+            SequencedProperties graph = new SequencedProperties(), updated = new SequencedProperties();
             SequencedProperties licenses = new SequencedProperties();
             int edge = 0;
             SequencedProperties layers = new SequencedProperties();
@@ -893,50 +926,48 @@ public class Dependencies implements BuildExecutorModule {
                             groupExclusions.getOrDefault(managedPrefix, Collections.emptyNavigableMap())
                                     .forEach(managedExcludes::putIfAbsent);
                         }
-                        Resolver.Resolution resolution = resolver.dependencies(executor,
+                        Resolver.Resolution resolution = resolve(executor,
                                 repo,
+                                resolver,
                                 wrapped,
                                 coordinates,
-                                bom,
+                                deferred,
+                                updates.versions().isEmpty() ? bom : updates.inlined(group, bom, roots),
                                 managedExcludes,
                                 placements,
-                                intent);
-                        if (!deferred.isEmpty()) {
-                            SequencedMap<String, SequencedSet<String>> absent = new LinkedHashMap<>();
-                            for (Map.Entry<String, SequencedSet<String>> entry : deferred.entrySet()) {
-                                Resolver.Vertex node = resolution.vertices().get(repo + "/" + entry.getKey());
-                                if (node == null) {
-                                    absent.put(entry.getKey() + "/LATEST", entry.getValue());
-                                } else if (!entry.getValue().isEmpty() && node.resolvedVersion() != null) {
-                                    absent.put(entry.getKey() + "/" + node.resolvedVersion(), entry.getValue());
-                                }
-                            }
-                            if (!absent.isEmpty()) {
-                                coordinates.putAll(absent);
-                                resolution = resolver.dependencies(executor, repo, wrapped, coordinates, bom, managedExcludes, placements, intent);
-                            }
-                        }
-                        if (!overrideTargets.isEmpty() && !coordinates.isEmpty()) {
-                            SequencedSet<String> overridden = new LinkedHashSet<>();
-                            resolution.vertices().forEach((coordinate, node) -> {
-                                if (node.module() != null && overrideTargets.containsKey(node.module())) {
-                                    String artifact = coordinate.substring(coordinate.indexOf('/') + 1);
-                                    int slash = artifact.indexOf('/');
-                                    int second = slash < 0 ? -1 : artifact.indexOf('/', slash + 1);
-                                    String name = second < 0 ? artifact : artifact.substring(0, second);
-                                    overridden.add(name);
-                                    graph.setProperty("overridden/" + group + "/" + scope + "/"
-                                            + coordinate.substring(0, coordinate.indexOf('/') + 1) + name, node.module());
-                                }
-                            });
-                            if (!overridden.isEmpty()) {
-                                coordinates.replaceAll((_, excludes) -> {
-                                    SequencedSet<String> merged = new LinkedHashSet<>(excludes);
-                                    merged.addAll(overridden);
-                                    return merged;
+                                intent,
+                                overrideTargets.sequencedKeySet(),
+                                (coordinate, module) -> graph.setProperty(
+                                        "overridden/" + group + "/" + scope + "/" + coordinate, module));
+                        if (!updates.versions().isEmpty()) {
+                            SequencedMap<String, String> decided = new LinkedHashMap<>(), selected = new LinkedHashMap<>();
+                            for (String managing : Stream.concat(Stream.of(repo), resolver.managedPrefixes().stream()).toList()) {
+                                String prefix = group + "/" + managing + "/";
+                                governed.forEach((key, value) -> {
+                                    if (key.startsWith(prefix)) {
+                                        decided.putIfAbsent(key.substring(prefix.length()), value.split(" ")[0]);
+                                    }
                                 });
-                                resolution = resolver.dependencies(executor, repo, wrapped, coordinates, bom, managedExcludes, placements, intent);
                             }
+                            Set<String> released = new HashSet<>();
+                            SequencedMap<String, String> applied = bom, remaining;
+                            while (!(remaining = updates.released(group, bom, decided, roots, resolution, released, selected)).equals(applied)) {
+                                applied = remaining;
+                                resolution = resolve(executor,
+                                        repo,
+                                        resolver,
+                                        wrapped,
+                                        coordinates,
+                                        deferred,
+                                        applied,
+                                        managedExcludes,
+                                        placements,
+                                        intent,
+                                        overrideTargets.sequencedKeySet(),
+                                        (coordinate, module) -> graph.setProperty(
+                                                "overridden/" + group + "/" + scope + "/" + coordinate, module));
+                            }
+                            updates.record(group, bom, resolution, updated);
                         }
                         resolution.poms().forEach((key, value) -> poms.putIfAbsent(group + "/" + key, value));
                         for (Map.Entry<String, Resolver.Resolved> entry : resolution.artifacts().entrySet()) {
@@ -1040,6 +1071,14 @@ public class Dependencies implements BuildExecutorModule {
             }
             if (!layers.isEmpty()) {
                 layers.store(context.next().resolve(BuildStep.LAYERS));
+            }
+            if (!updated.isEmpty()) {
+                updated.store(context.next().resolve(UPDATED));
+            }
+            if (!governed.isEmpty()) {
+                SequencedProperties decided = new SequencedProperties();
+                governed.forEach(decided::setProperty);
+                decided.store(context.next().resolve(GOVERNED));
             }
             UnaryOperator<String> unversioned = coordinate -> coordinate.chars().filter(character -> character == '/').count() == 3
                     ? coordinate.substring(0, coordinate.lastIndexOf('/'))
@@ -1300,6 +1339,59 @@ public class Dependencies implements BuildExecutorModule {
             graph.store(context.next().resolve(GRAPH));
             licenses.store(context.next().resolve(LICENSES));
             return CompletableFuture.completedStage(new BuildStepResult());
+        }
+
+        private static Resolver.Resolution resolve(Executor executor,
+                                                   String repo,
+                                                   Resolver resolver,
+                                                   Map<String, Repository> repositories,
+                                                   SequencedMap<String, SequencedSet<String>> declared,
+                                                   SequencedMap<String, SequencedSet<String>> deferred,
+                                                   SequencedMap<String, String> pins,
+                                                   SequencedMap<String, SequencedSet<String>> managedExcludes,
+                                                   SequencedMap<String, Set<DependencyScope>> placements,
+                                                   DependencyScope intent,
+                                                   Set<String> overrides,
+                                                   BiConsumer<String, String> overriding) throws IOException {
+            SequencedMap<String, SequencedSet<String>> coordinates = new LinkedHashMap<>(declared);
+            Resolver.Resolution resolution = resolver.dependencies(executor, repo, repositories, coordinates, pins, managedExcludes, placements, intent);
+            if (!deferred.isEmpty()) {
+                SequencedMap<String, SequencedSet<String>> absent = new LinkedHashMap<>();
+                for (Map.Entry<String, SequencedSet<String>> entry : deferred.entrySet()) {
+                    Resolver.Vertex node = resolution.vertices().get(repo + "/" + entry.getKey());
+                    if (node == null) {
+                        absent.put(entry.getKey() + "/LATEST", entry.getValue());
+                    } else if (!entry.getValue().isEmpty() && node.resolvedVersion() != null) {
+                        absent.put(entry.getKey() + "/" + node.resolvedVersion(), entry.getValue());
+                    }
+                }
+                if (!absent.isEmpty()) {
+                    coordinates.putAll(absent);
+                    resolution = resolver.dependencies(executor, repo, repositories, coordinates, pins, managedExcludes, placements, intent);
+                }
+            }
+            if (!overrides.isEmpty() && !coordinates.isEmpty()) {
+                SequencedSet<String> overridden = new LinkedHashSet<>();
+                resolution.vertices().forEach((coordinate, node) -> {
+                    if (node.module() != null && overrides.contains(node.module())) {
+                        String artifact = coordinate.substring(coordinate.indexOf('/') + 1);
+                        int slash = artifact.indexOf('/');
+                        int second = slash < 0 ? -1 : artifact.indexOf('/', slash + 1);
+                        String name = second < 0 ? artifact : artifact.substring(0, second);
+                        overridden.add(name);
+                        overriding.accept(coordinate.substring(0, coordinate.indexOf('/') + 1) + name, node.module());
+                    }
+                });
+                if (!overridden.isEmpty()) {
+                    coordinates.replaceAll((_, excludes) -> {
+                        SequencedSet<String> merged = new LinkedHashSet<>(excludes);
+                        merged.addAll(overridden);
+                        return merged;
+                    });
+                    resolution = resolver.dependencies(executor, repo, repositories, coordinates, pins, managedExcludes, placements, intent);
+                }
+            }
+            return resolution;
         }
 
         private static String key(SequencedProperties resolution,
