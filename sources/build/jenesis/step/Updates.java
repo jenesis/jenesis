@@ -8,7 +8,7 @@ import build.jenesis.SequencedProperties;
 
 public record Updates(SequencedMap<String, String> versions) implements Serializable {
 
-    public static final String UPDATES = "updates.properties", NAMED = "named/", CHANGED = "changed/";
+    public static final String UPDATES = "updates.properties";
     private static final Pattern VERSION = Pattern.compile("[A-Za-z0-9_.+-]+");
 
     public static Updates ofEnvironment(Environment environment) {
@@ -195,7 +195,7 @@ public record Updates(SequencedMap<String, String> versions) implements Serializ
                 return;
             }
             String bare = coordinate.substring(coordinate.indexOf('/') + 1);
-            named(group, coordinate, node.module()).forEach(name -> updated.setProperty(NAMED + name,
+            named(group, coordinate, node.module()).forEach(name -> updated.setProperty("named/" + name,
                     group + "/" + bare + " " + Objects.requireNonNullElse(node.resolvedVersion(), "unversioned")));
             String pin = pins.get(bare);
             if (pin == null && node.module() != null) {
@@ -208,7 +208,7 @@ public record Updates(SequencedMap<String, String> versions) implements Serializ
                     .map(value -> qualified.substring(Math.min(value.length() + 1, qualified.length())))
                     .orElse(qualified);
             if (!version.isEmpty() && !version.equals(node.resolvedVersion())) {
-                updated.setProperty(CHANGED + group + "/" + bare, version + " " + node.resolvedVersion());
+                updated.setProperty("changed/" + group + "/" + bare, version + " " + node.resolvedVersion());
             }
         });
     }
