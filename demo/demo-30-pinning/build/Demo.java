@@ -24,6 +24,8 @@ public class Demo {
         built("pinned: offline, with nothing stored to build from", false, "pinned", null,
                 Map.of("repository.offline", "true", "maven.local", "target/empty"));
 
+        updated("updated: a pin moved to the version asked for, with its checksum");
+
         System.out.println();
         System.out.println("Strict pinning decides whether an unverifiable dependency may be used;");
         System.out.println("the checksum decides whether the bytes are the ones that were vetted.");
@@ -52,6 +54,24 @@ public class Demo {
         }
         if (!success) {
             throw new AssertionError("Expected the build to fail: " + description);
+        }
+        System.out.println("[ok]      " + description);
+    }
+
+    private static void updated(String description) throws Exception {
+        Path project = Path.of("target", "updated"), declaration = Path.of("sources", "module-info.java");
+        Files.createDirectories(project.resolve("sources", "sample"));
+        for (Path file : List.of(declaration, Path.of("sources", "sample", "Sample.java"))) {
+            Files.copy(Path.of("pinned").resolve(file), project.resolve(file), StandardCopyOption.REPLACE_EXISTING);
+        }
+        Map<String, String> keys = new HashMap<>(Make.settings(project).keys());
+        keys.put("pin.update", "org.apache.commons.lang3@3.18.0");
+        Project.ofEnvironment(new Environment(keys), project).build(Project.PIN);
+        String pinned = Files.readString(project.resolve(declaration));
+        for (String token : List.of("org.apache.commons.lang3", "org.apache.commons/commons-lang3")) {
+            if (!pinned.contains("@jenesis.pin " + token + " 3.18.0 SHA-256/")) {
+                throw new AssertionError("Expected " + token + " to be pinned to 3.18.0: " + pinned);
+            }
         }
         System.out.println("[ok]      " + description);
     }
