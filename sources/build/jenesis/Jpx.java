@@ -200,8 +200,8 @@ public record Jpx(Path storage,
                 }
                 if (!unpinned.isEmpty()) {
                     throw new IllegalStateException(source.file() + " imports modules without a version, so that no"
-                            + " command repeats this run - pin what they resolved to in a documentation comment above"
-                            + " its first import:\n\n/**\n" + String.join("", unpinned) + " */");
+                            + " command repeats this run - pin what they resolved to in the documentation comment of"
+                            + " its main method:\n\n/**\n" + String.join("", unpinned) + " */");
                 }
                 command.add(source.file().toString());
                 command.addAll(arguments);
@@ -312,17 +312,18 @@ public record Jpx(Path storage,
               runs on the class path in full.
 
               A target ending in .java is a source file, which java compiles in memory
-              and runs. Every module of an import module declaration in that file is
-              resolved as a module name is, unless the JDK holds it. A version is pinned
-              in a documentation comment above the first import, one line per module, as
+              and runs, with the source files it refers to. Every module of an import
+              module declaration in any of them is resolved as a module name is, unless
+              the JDK holds it. Versions are pinned in the documentation comment of the
+              main method that is run, one line per module, as
 
                 @jenesis.pin <module> <version> [<algorithm>/<hash>]
 
-              and the versions resolved first are kept for a file that pins none.
+              and the versions resolved first are kept for a program that pins none.
 
             Installations live in ~/.jenesis/jpx/ beside a jpx.properties descriptor
             listing paths, entry point and checksum, those of source files by what the
-            file imports and pins, so that files importing alike share one.
+            program imports and pins, so that programs importing alike share one.
 
             Options:
               --modular           resolve purely over module descriptors, walking requires
@@ -447,10 +448,10 @@ public record Jpx(Path storage,
                     ? new DockerizedJava(workingDirectory)
                     : new DockerizedJava(workingDirectory, image)).runtime(runtime);
             if (source != null) {
-                Path file = source.file().toAbsolutePath().normalize();
-                if (!file.startsWith(workingDirectory)) {
-                    docker = docker.mount(file.getParent(), file.getParent().toString(), true);
-                    installation = installation.source(source.file(file));
+                Path root = source.root();
+                if (!root.startsWith(workingDirectory)) {
+                    docker = docker.mount(root, root.toString(), true);
+                    installation = installation.source(source.file(source.file().toAbsolutePath().normalize()));
                 }
             }
             options.add(image == null ? "--docker" : "--docker=" + image);

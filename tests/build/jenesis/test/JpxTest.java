@@ -65,6 +65,7 @@ public class JpxTest {
             import module tool.main;
             import module tool.lib;
 
+            /**%s*/
             void main(String[] arguments) throws Exception {
                 Files.writeString(Path.of(arguments[0]), "compact " + Lib.value());
                 System.exit(3);
@@ -827,7 +828,7 @@ public class JpxTest {
         addDiscoveryPom(null);
         addLibraryDiscoveryPom();
 
-        Jpx.Installation installation = jpx().install(source("Compact.java", COMPACT_SOURCE));
+        Jpx.Installation installation = jpx().install(source("Compact.java", COMPACT_SOURCE.formatted("")));
 
         SequencedProperties properties = installation.properties();
         assertThat(installation.folder().getParent()).isEqualTo(storage.resolve("source"));
@@ -843,15 +844,38 @@ public class JpxTest {
     }
 
     @Test
+    public void launches_a_source_file_with_the_modules_of_the_files_it_refers_to()
+            throws IOException, InterruptedException {
+        addMavenTool();
+        addDiscoveryPom(null);
+        addLibraryDiscoveryPom();
+        Files.writeString(work.resolve("Helper.java"), """
+                import module tool.lib;
+                class Helper { static String value() { return "helped " + Lib.value(); } }
+                """);
+
+        Jpx.Installation installation = jpx().install(source("Program.java", """
+                void main(String[] arguments) throws Exception {
+                    Files.writeString(Path.of(arguments[0]), Helper.value());
+                    System.exit(6);
+                }
+                """));
+
+        assertThat(installation.properties().getProperty("modules")).isEqualTo("tool.lib@1.0");
+        Path marker = work.resolve("marker.txt");
+        assertThat(installation.launch(List.of(marker.toString()))).isEqualTo(6);
+        assertThat(marker).hasContent("helped from-lib");
+    }
+
+    @Test
     public void launches_a_source_file_over_a_pure_module_resolution() throws IOException, InterruptedException {
         addModularJars(true);
 
-        Jpx.Installation installation = modularJpx().install(source("Compact.java", """
-                /**
+        Jpx.Installation installation = modularJpx().install(source("Compact.java", COMPACT_SOURCE.formatted("""
+
                  * @jenesis.pin tool.main 1.0
                  * @jenesis.pin tool.lib 1.0
-                 */
-                """ + COMPACT_SOURCE));
+                """)));
 
         Path marker = work.resolve("marker.txt");
         assertThat(installation.launch(List.of(marker.toString()))).isEqualTo(3);
@@ -882,8 +906,8 @@ public class JpxTest {
         assertThat(jpx.install(source("Second.java", "import module tool.main; void main() { }")).folder())
                 .isEqualTo(folder);
         assertThat(jpx.install(source("Third.java", """
-                /** @jenesis.pin tool.main 1.0 */
                 import module tool.main;
+                /** @jenesis.pin tool.main 1.0 */
                 void main() {}
                 """)).folder())
                 .as("a pin is part of what is asked for, whatever an unpinned import resolved to")
@@ -894,12 +918,13 @@ public class JpxTest {
     public void a_source_file_resolves_the_version_it_pins() throws IOException {
         addMavenTool();
         addDiscoveryPom("1.0");
-        String source = "import module tool.main;\nvoid main() {}\n";
+        String source = "import module tool.main;\n%svoid main() {}\n";
 
-        assertThatThrownBy(() -> jpx().install(source("Unpinned.java", source)))
+        assertThatThrownBy(() -> jpx().install(source("Unpinned.java", source.formatted(""))))
                 .as("only the version the pin names is discoverable")
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThat(jpx().install(source("Pinned.java", "/** @jenesis.pin tool.main 1.0 */\n" + source))
+        assertThat(jpx().install(source("Pinned.java",
+                source.formatted("/** @jenesis.pin tool.main 1.0 */\n")))
                 .properties()
                 .getProperty("modules")).isEqualTo("tool.main@1.0");
     }
@@ -909,8 +934,8 @@ public class JpxTest {
         addMavenTool();
         addDiscoveryPom("1.0");
         SourceInfo source = source("Pinned.java", """
-                /** @jenesis.pin tool.main 1.0 SHA-256/%s */
                 import module tool.main;
+                /** @jenesis.pin tool.main 1.0 SHA-256/%s */
                 void main() {}
                 """.formatted("00".repeat(32)));
 
@@ -926,15 +951,18 @@ public class JpxTest {
         addDiscoveryPom(null);
         addDiscoveryPom("1.0");
         addLibraryDiscoveryPom();
-        Jpx.Installation unpinned = jpx().install(source("Compact.java", """
-                /** @jenesis.pin tool.main 1.0 */
-                """ + COMPACT_SOURCE));
+        Jpx.Installation unpinned = jpx().install(source("Compact.java",
+                COMPACT_SOURCE.formatted(" @jenesis.pin tool.main 1.0 ")));
 
         assertThatThrownBy(() -> unpinned.pinned(List.of("run")))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageEndingWith("/**\n * @jenesis.pin tool.lib 1.0\n */");
 
-        SourceInfo source = source("Pinned.java", "/** @jenesis.pin tool.main 1.0 */\nimport module tool.main;\n");
+        SourceInfo source = source("Pinned.java", """
+                import module tool.main;
+                /** @jenesis.pin tool.main 1.0 */
+                void main() {}
+                """);
         Jpx.Installation pinned = jpx().install(source);
         assertThat(pinned.pinned(List.of("run"))).containsExactly("jpx",
                 "--hash=" + pinned.properties().getProperty("checksum"),
