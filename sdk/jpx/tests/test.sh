@@ -269,6 +269,13 @@ for ARGUMENTS in "--help" "--pin org.example:tool@1.0 --aot"; do
         || dump_and_fail "jpx started from its cache without --aot"
 done
 OUT="$(JAVA_OPTS="-XX:SharedArchiveFile=$TMPDIR/none.jsa" "$INSTALLED/bin/jpx" --aot --help 2>&1)" || dump_and_fail "jpx added its cache beside another" "$OUT"
+mv "$INSTALLED" "$TMPDIR/moved jpx"
+INSTALLED="$TMPDIR/moved jpx"
+CACHES="$(find "$INSTALLED/aot" -type f -name '*.aot')"
+"$INSTALLED/bin/jpx" --aot org.example:tool@1.0 "$TMPDIR/marker.txt" || true
+LOADED="$(JAVA_OPTS="-Xlog:class+load" "$INSTALLED/bin/jpx" --aot --help 2>&1)"
+printf '%s\n' "$LOADED" | grep -qF "build.jenesis.Jpx source: shared objects file" \
+    || dump_and_fail "a jpx that was moved did not train its cache again"
 echo broken > "$CACHES"
 OUT="$("$INSTALLED/bin/jpx" --aot --help 2>&1)" || dump_and_fail "jpx failed with a broken cache" "$OUT"
 [ "$(printf '%s\n' "$OUT" | grep -v "^Picked up" | head -1 | cut -c1-10)" = "Usage: jpx" ] \
