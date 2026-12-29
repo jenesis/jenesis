@@ -4,6 +4,7 @@ import module java.base;
 import module jdk.compiler;
 import build.jenesis.ModuleGraph;
 import build.jenesis.Platform;
+import javax.lang.model.element.Modifier;
 import javax.tools.ToolProvider;
 
 public class SourceInfoParser {
@@ -17,6 +18,10 @@ public class SourceInfoParser {
         this.platform = platform;
     }
 
+    public Platform platform() {
+        return platform;
+    }
+
     public SourceInfo identify(Path source) throws IOException {
         if (!Files.isRegularFile(source)) {
             throw new IllegalArgumentException("No source file " + source + " in " + Path.of("").toAbsolutePath()
@@ -24,7 +29,9 @@ public class SourceInfoParser {
                     + " version, as " + source.getFileName() + "@<version>");
         }
         Path folder = source.toAbsolutePath().normalize().getParent(), root = folder;
+        String mainClass = null;
         SequencedSet<String> imports = new LinkedHashSet<>();
+        SequencedSet<Path> read = new LinkedHashSet<>(), folders = new LinkedHashSet<>();
         SequencedMap<String, String> pins = new LinkedHashMap<>(), versions = new LinkedHashMap<>();
         SequencedMap<String, SequencedMap<String, String>> variants = new LinkedHashMap<>();
         try (StandardJavaFileManager files = compiler.getStandardFileManager(null, null, null)) {
@@ -56,9 +63,35 @@ public class SourceInfoParser {
             files.setLocationFromPaths(StandardLocation.CLASS_PATH, List.of());
             files.setLocationFromPaths(StandardLocation.SOURCE_PATH, List.of(root));
             javac.analyze();
+            String simple = source.getFileName().toString().replaceFirst("\\.java$", "");
+            List<TypeElement> types = named.getTypeDecls().stream()
+                    .filter(ClassTree.class::isInstance)
+                    .map(type -> (TypeElement) trees.getElement(TreePath.getPath(named, type)))
+                    .filter(Objects::nonNull)
+                    .toList();
+            for (TypeElement type : types) {
+                if (type == types.getFirst() && javac.getElements().getAllMembers(type).stream().anyMatch(member ->
+                        member instanceof ExecutableElement method
+                                && method.getSimpleName().contentEquals("main")
+                                && !method.getModifiers().contains(Modifier.PRIVATE)
+                                && (method.getParameters().isEmpty() || method.getParameters().size() == 1
+                                && method.getParameters().getFirst().asType().toString().equals("java.lang.String[]")))
+                        || mainClass == null && type.getSimpleName().contentEquals(simple)) {
+                    mainClass = type.getQualifiedName().toString();
+                }
+            }
+            if (mainClass == null && !types.isEmpty()) {
+                mainClass = types.getFirst().getQualifiedName().toString();
+            }
             for (CompilationUnitTree unit : units) {
+                Path file = Path.of(unit.getSourceFile().toUri());
+                read.add(file);
+                folders.add(file.getParent());
                 for (ImportTree tree : unit.getImports()) {
                     String name = tree.getQualifiedIdentifier().toString();
+                    if (!tree.isModule() && name.endsWith(".*")) {
+                        folders.add(root.resolve(name.substring(0, name.length() - 2).replace('.', '/')));
+                    }
                     if (tree.isModule() && !ModuleGraph.isSystemModule(name)) {
                         imports.add(name);
                     }
@@ -102,7 +135,7 @@ public class SourceInfoParser {
             }
             versions.put(key.substring(GROUP.length() + 1), version);
         });
-        return new SourceInfo(source, root, imports, versions);
+        return new SourceInfo(source, root, mainClass, imports, versions, read, folders);
     }
 
     private static void refuse(DocTrees trees, CompilationUnitTree unit, TreePath path) {

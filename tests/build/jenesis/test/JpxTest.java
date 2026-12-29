@@ -992,6 +992,211 @@ public class JpxTest {
                 .hasMessageContaining("No source file");
     }
 
+    @Test
+    public void keeps_the_classes_of_a_source_file_until_it_changes() throws IOException, InterruptedException {
+        addMavenTool();
+        addDiscoveryPom(null);
+        addLibraryDiscoveryPom();
+        Path helper = Files.writeString(work.resolve("Helper.java"), """
+                import module tool.lib;
+                class Helper { static String value() { return "helped " + Lib.value(); } }
+                """), program = Files.writeString(work.resolve("Program.java"), """
+                void main(String[] arguments) throws Exception {
+                    Files.writeString(Path.of(arguments[0]), Helper.value());
+                    System.exit(6);
+                }
+                """), marker = work.resolve("marker.txt");
+
+        Path compiled = compiled(program).classes();
+        Jpx.Installation again = compiled(program);
+
+        assertThat(again.classes()).isEqualTo(compiled);
+        assertThat(again.command(List.of())).contains("Program").doesNotContain(program.toString());
+        assertThat(again.launch(List.of(marker.toString()))).isEqualTo(6);
+        assertThat(marker).hasContent("helped from-lib");
+
+        Files.writeString(helper, "class Helper { static String value() { return \"changed\"; } }");
+        Jpx.Installation changed = compiled(program);
+
+        assertThat(changed.properties().getProperty("modules"))
+                .as("the file is read again, and imports no module any longer")
+                .isNull();
+        assertThat(changed.classes()).isNotEqualTo(compiled);
+        assertThat(compiled).as("the classes of the earlier sources are replaced").doesNotExist();
+        assertThat(changed.launch(List.of(marker.toString()))).isEqualTo(6);
+        assertThat(marker).hasContent("changed");
+    }
+
+    @Test
+    public void reads_a_source_file_again_once_a_file_appears_beside_it() throws IOException {
+        Path program = Files.writeString(work.resolve("Program.java"), "void main() { new Properties(); }");
+        Jpx jpx = jpx();
+        assertThat(jpx.identify(new SourceInfoParser(new Platform()), program).files()).hasSize(1);
+        assertThat(jpx.identify(new SourceInfoParser(new Platform()), program))
+                .isEqualTo(new SourceInfoParser(new Platform()).identify(program));
+
+        Files.writeString(work.resolve("Properties.java"), "class Properties {}");
+
+        assertThat(jpx.identify(new SourceInfoParser(new Platform()), program).files())
+                .as("a class of the program goes before one of an imported module")
+                .hasSize(2);
+    }
+
+    @Test
+    public void reports_what_the_compiler_finds_and_keeps_nothing() throws IOException {
+        List<String> errors = new ArrayList<>();
+        Path program = Files.writeString(work.resolve("Broken.java"), "void main() { int value = \"text\"; }");
+        Jpx jpx = jpx();
+        Jpx.Installation installation = jpx.install(jpx.identify(new SourceInfoParser(new Platform()), program))
+                .err(errors::add);
+
+        assertThatThrownBy(() -> jpx.compile(installation))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Compilation of " + program + " failed");
+
+        assertThat(errors).singleElement().asString().contains("Broken.java:1: error: incompatible types");
+        try (Stream<Path> files = Files.walk(storage.resolve("program"))) {
+            assertThat(files.filter(Files::isRegularFile)).extracting(file -> file.getFileName().toString())
+                    .containsExactly("source.properties");
+        }
+    }
+
+    @Test
+    public void refuses_to_compile_a_file_of_a_module() throws IOException {
+        Files.writeString(work.resolve("module-info.java"), "module sample {}");
+        Path program = Files.writeString(work.resolve("Program.java"), "void main() {}");
+
+        assertThatThrownBy(() -> compiled(program))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("build the module as a project");
+    }
+
+    @Test
+    public void refuses_to_compile_a_target_that_is_compiled_already() {
+        assertThatThrownBy(() -> Jpx.run(Environment.NONE, "--compile", "tool.main"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("use --aot");
+    }
+
+    @Test
+    public void trains_an_aot_cache_by_the_first_run_and_starts_from_it_after()
+            throws IOException, InterruptedException {
+        addMavenTool();
+        addDiscoveryPom("1.0");
+        Path loaded = work.resolve("loaded.txt"), marker = work.resolve("marker.txt"), caches = work.resolve("aot");
+        Jpx.Installation module = jpx().install("tool.main@1.0"), coordinate = jpx().install("org.example:tool-main@1.0");
+
+        for (Jpx.Installation installation : List.of(module, coordinate)) {
+            Jpx.Installation cached = installation.caches(caches)
+                    .options(List.of("-Xlog:class+load:file=\"" + loaded + "\""));
+
+            assertThat(cached.launch(List.of(marker.toString())))
+                    .as("the exit code is the program's own")
+                    .isEqualTo(7);
+            assertThat(loaded).content()
+                    .as("the log is that of the run rather than of the process that creates the cache")
+                    .contains("toolmain.Main source: ")
+                    .doesNotContain("toolmain.Main source: shared objects file");
+            assertThat(cached.launch(List.of(marker.toString()))).isEqualTo(7);
+            assertThat(loaded).content().contains("toolmain.Main source: shared objects file");
+        }
+        assertThat(files(caches, ".aot")).as("each target has a cache of its own").hasSize(2);
+        assertThat(files(caches, ".conf")).isEmpty();
+    }
+
+    @Test
+    public void starts_a_compiled_source_file_from_an_aot_cache() throws IOException, InterruptedException {
+        Path loaded = work.resolve("loaded.txt"), caches = work.resolve("aot");
+        Jpx.Installation installation = compiled(Files.writeString(work.resolve("Program.java"),
+                "void main() { System.exit(4); }"))
+                .caches(caches)
+                .options(List.of("-Xlog:class+load:file=\"" + loaded + "\""));
+
+        assertThat(installation.launch(List.of())).isEqualTo(4);
+        assertThat(installation.launch(List.of())).isEqualTo(4);
+
+        assertThat(loaded).content().contains("Program source: shared objects file");
+    }
+
+    @Test
+    public void completes_the_aot_cache_that_an_interrupted_run_recorded() throws IOException, InterruptedException {
+        addMavenTool();
+        Path loaded = work.resolve("loaded.txt"), marker = work.resolve("marker.txt"), caches = work.resolve("aot");
+        Jpx.Installation installation = jpx().install("org.example:tool-main@1.0")
+                .caches(caches)
+                .options(List.of("-Xlog:class+load:file=\"" + loaded + "\""));
+        installation.launch(List.of(marker.toString()));
+        Path cache = files(caches, ".aot").getFirst();
+        String state = cache.getFileName().toString().replace(".aot", "");
+        Files.delete(cache);
+        List<String> recording = new ArrayList<>(installation.command(List.of(marker.toString())));
+        recording.addAll(1, List.of("-XX:AOTMode=record",
+                "-XX:AOTConfiguration=" + cache.resolveSibling(state + "-stopped.conf")));
+        assertThat(new ProcessBuilder(recording).redirectErrorStream(true)
+                .redirectOutput(work.resolve("recorded.txt").toFile()).start().waitFor()).isEqualTo(7);
+        Files.writeString(cache.resolveSibling(state + "-broken.conf"), "broken");
+
+        assertThat(installation.launch(List.of(marker.toString()))).isEqualTo(7);
+
+        assertThat(loaded).content()
+                .as("the run starts from the cache rather than recording anew")
+                .contains("toolmain.Main source: shared objects file");
+        assertThat(files(caches, ".conf")).isEmpty();
+    }
+
+    @Test
+    public void runs_without_an_aot_cache_while_another_run_trains_it() throws IOException, InterruptedException {
+        addMavenTool();
+        Path marker = work.resolve("marker.txt"), caches = work.resolve("aot");
+        Jpx.Installation installation = jpx().install("org.example:tool-main@1.0").caches(caches);
+        installation.launch(List.of(marker.toString()));
+        Files.delete(files(caches, ".aot").getFirst());
+        Path lock = files(caches, ".lock").getFirst();
+
+        try (FileChannel channel = FileChannel.open(lock, StandardOpenOption.WRITE); FileLock _ = channel.lock()) {
+            assertThat(installation.launch(List.of(marker.toString()))).isEqualTo(7);
+            assertThat(files(caches, ".aot")).isEmpty();
+        }
+        assertThat(installation.launch(List.of(marker.toString()))).isEqualTo(7);
+        assertThat(files(caches, ".aot")).hasSize(1);
+    }
+
+    @Test
+    public void a_container_trains_an_aot_cache_of_its_own() throws IOException, InterruptedException {
+        addMavenTool();
+        Path marker = work.resolve("marker.txt"), caches = work.resolve("aot");
+        Jpx.Installation installation = jpx().install("org.example:tool-main@1.0").caches(caches);
+        installation.launch(List.of(marker.toString()));
+        Path host = files(caches, ".aot").getFirst().getParent();
+        List<String> mounts = new ArrayList<>();
+        LocalDocker docker = new LocalDocker(work, mounts);
+
+        assertThat(installation.launch(null, List.of(marker.toString()), docker)).isEqualTo(7);
+
+        Path container = files(caches, ".aot").stream().map(Path::getParent)
+                .filter(folder -> !folder.equals(host))
+                .findFirst().orElseThrow();
+        assertThat(mounts)
+                .as("nothing of a run in a container is trained outside of it")
+                .containsExactly(installation.folder() + " read-only", container + " writable", container + " writable");
+        mounts.clear();
+        assertThat(installation.launch(null, List.of(marker.toString()), docker)).isEqualTo(7);
+        assertThat(mounts)
+                .as("a program cannot change the cache it starts from")
+                .containsExactly(installation.folder() + " read-only", container + " read-only");
+    }
+
+    private Jpx.Installation compiled(Path program) throws IOException, InterruptedException {
+        Jpx jpx = jpx();
+        return jpx.compile(jpx.install(jpx.identify(new SourceInfoParser(new Platform()), program)));
+    }
+
+    private static List<Path> files(Path folder, String suffix) throws IOException {
+        try (Stream<Path> files = Files.walk(folder)) {
+            return files.filter(file -> file.getFileName().toString().endsWith(suffix)).sorted().toList();
+        }
+    }
+
     private static String read(RepositoryItem item) throws IOException {
         try (InputStream stream = item.toInputStream()) {
             return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
@@ -1008,6 +1213,34 @@ public class JpxTest {
             Path file = item.file().get();
             return Optional.of(() -> Files.newInputStream(file));
         };
+    }
+
+    private static final class LocalDocker extends DockerizedJava {
+
+        private final List<String> mounts;
+
+        private LocalDocker(Path workingDirectory, List<String> mounts) {
+            super(workingDirectory, "local-image");
+            this.mounts = mounts;
+        }
+
+        @Override
+        public DockerizedJava home(Path home) {
+            return this;
+        }
+
+        @Override
+        public DockerizedJava mount(Path host, String container, boolean readOnly) {
+            mounts.add(host + (readOnly ? " read-only" : " writable"));
+            return this;
+        }
+
+        @Override
+        public List<String> command(List<String> javaArgs) {
+            List<String> command = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString()));
+            command.addAll(javaArgs);
+            return command;
+        }
     }
 
     private static final class RecordingDocker extends DockerizedJava {
