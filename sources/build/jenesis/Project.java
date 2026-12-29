@@ -3114,7 +3114,8 @@ public record Project(
                       Resolving it       79 module-convention (resolving what you published),
                                          80, 81 discovery (a dependency resolved from its
                                          publisher's own domain, as a module or by coordinate)
-                      Running it         82 jpx (run a released program without building),
+                      Running it         82 jpx (run a released program, or a single source
+                                         file over the modules it imports, without building),
                                          83 tools-api (a build inside another program's JVM),
                                          84 jbang (a build as a JBang script)
 
