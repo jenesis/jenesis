@@ -23,6 +23,15 @@ public record HashDigestFunction(String algorithm) implements HashFunction, Seri
         return digest.digest();
     }
 
+    public String hash(List<String> lines) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance(algorithm)
+                    .digest(String.join("\n", lines).getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     public String encoded(byte[] hash) {
         return algorithm + "/" + HexFormat.of().formatHex(hash);
     }
