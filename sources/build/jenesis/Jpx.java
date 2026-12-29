@@ -90,22 +90,38 @@ public record Jpx(Path storage,
                                HashDigestFunction hashFunction,
                                Path home,
                                List<String> options,
-                               SourceInfo source) {
+                               SourceInfo source,
+                               Path classes,
+                               Path caches,
+                               Consumer<String> err) {
 
         public Installation(Path folder, HashDigestFunction hashFunction) {
-            this(folder, hashFunction, Path.of(System.getProperty("java.home")), List.of(), null);
+            this(folder, hashFunction, Path.of(System.getProperty("java.home")), List.of(), null, null, null, _ -> {
+            });
         }
 
         public Installation home(Path home) {
-            return new Installation(folder, hashFunction, home, options, source);
+            return new Installation(folder, hashFunction, home, options, source, classes, caches, err);
         }
 
         public Installation options(List<String> options) {
-            return new Installation(folder, hashFunction, home, List.copyOf(options), source);
+            return new Installation(folder, hashFunction, home, List.copyOf(options), source, classes, caches, err);
         }
 
         public Installation source(SourceInfo source) {
-            return new Installation(folder, hashFunction, home, options, source);
+            return new Installation(folder, hashFunction, home, options, source, classes, caches, err);
+        }
+
+        public Installation classes(Path classes) {
+            return new Installation(folder, hashFunction, home, options, source, classes, caches, err);
+        }
+
+        public Installation caches(Path caches) {
+            return new Installation(folder, hashFunction, home, options, source, classes, caches, err);
+        }
+
+        public Installation err(Consumer<String> err) {
+            return new Installation(folder, hashFunction, home, options, source, classes, caches, err);
         }
 
         public SequencedProperties properties() throws IOException {
@@ -137,10 +153,11 @@ public record Jpx(Path storage,
         public int launch(String mainClass, List<String> arguments) throws IOException, InterruptedException {
             Path argumentFile = Files.createTempFile(folder, "jpx.", ".args");
             try {
-                List<String> command = new ArrayList<>();
-                command.add(home.resolve("bin").resolve(File.separatorChar == '\\' ? "java.exe" : "java").toString());
-                command.addAll(javaArguments(mainClass, arguments, argumentFile));
-                return ProcessHandler.OfProcess.inheriting(command);
+                List<String> java = javaArguments(mainClass, arguments, argumentFile);
+                return caches == null
+                        ? ProcessHandler.OfProcess.inheriting(Stream.concat(Stream.of(java().toString()), java.stream())
+                                .toList())
+                        : cache(mainClass, null).launch(java);
             } finally {
                 Files.deleteIfExists(argumentFile);
             }
@@ -150,9 +167,9 @@ public record Jpx(Path storage,
                 throws IOException, InterruptedException {
             Path argumentFile = Files.createTempFile(folder, "jpx.", ".args");
             try {
-                return docker.home(home)
-                        .mount(folder, folder.toString(), true)
-                        .execute(javaArguments(mainClass, arguments, argumentFile));
+                List<String> java = javaArguments(mainClass, arguments, argumentFile);
+                DockerizedJava mounted = mounted(docker);
+                return caches == null ? mounted.execute(java) : cache(mainClass, mounted).launch(java);
             } finally {
                 Files.deleteIfExists(argumentFile);
             }
@@ -164,16 +181,42 @@ public record Jpx(Path storage,
 
         public List<String> command(String mainClass, List<String> arguments) throws IOException {
             List<String> command = new ArrayList<>();
-            command.add(home.resolve("bin").resolve(File.separatorChar == '\\' ? "java.exe" : "java").toString());
+            command.add(java().toString());
             command.addAll(javaArguments(mainClass, arguments, null));
             return command;
         }
 
         public List<String> command(String mainClass, List<String> arguments, DockerizedJava docker)
                 throws IOException, InterruptedException {
-            return docker.home(home)
-                    .mount(folder, folder.toString(), true)
-                    .command(javaArguments(mainClass, arguments, null));
+            return mounted(docker).command(javaArguments(mainClass, arguments, null));
+        }
+
+        private Path java() {
+            return home.resolve("bin").resolve(File.separatorChar == '\\' ? "java.exe" : "java");
+        }
+
+        private DockerizedJava mounted(DockerizedJava docker) {
+            DockerizedJava mounted = docker.home(home).mount(folder, folder.toString(), true);
+            return classes == null ? mounted : mounted.mount(classes, classes.toString(), true);
+        }
+
+        private AotCache cache(String mainClass, DockerizedJava docker) throws IOException {
+            SequencedProperties properties = properties();
+            String container = docker == null ? "" : docker.image() + " " + docker.runtime();
+            List<String> lines = new ArrayList<>(javaArguments(mainClass, List.of(), null));
+            lines.add(container);
+            lines.add(AotCache.identity(home.resolve("lib").resolve("modules")));
+            for (String path : new String[]{properties.getProperty("modulepath"), properties.getProperty("classpath")}) {
+                if (path != null) {
+                    for (String name : path.split(",")) {
+                        lines.add(AotCache.identity(folder.resolve(name)));
+                    }
+                }
+            }
+            String program = hashFunction.hash(List.of((classes == null ? folder : classes.getParent()).toString(),
+                    String.valueOf(mainClass),
+                    container));
+            return new AotCache(caches.resolve(program), hashFunction.hash(lines), java(), docker, err);
         }
 
         public List<String> pinned(List<String> arguments) throws IOException {
@@ -222,7 +265,7 @@ public record Jpx(Path storage,
             SequencedProperties properties = properties();
             String main = source == null
                     ? mainClass == null ? properties.getProperty("mainClass") : mainClass
-                    : source.file().toString();
+                    : classes == null ? source.file().toString() : source.mainClass();
             if (main == null) {
                 throw new IllegalStateException("No main class: the installation " + folder.getFileName()
                         + " declares neither a module main class nor a Main-Class manifest attribute"
@@ -232,7 +275,10 @@ public record Jpx(Path storage,
             String modulepath = properties.getProperty("modulepath"), classpath = properties.getProperty("classpath");
             SequencedMap<String, String> options = new LinkedHashMap<>();
             options.put("-p", modulepath == null ? null : join(modulepath));
-            options.put("-cp", classpath == null ? null : join(classpath));
+            options.put("-cp", Stream.of(classes == null ? null : classes.toString(),
+                            classpath == null ? null : join(classpath))
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.joining(File.pathSeparator)));
             if (argumentFile == null) {
                 options.forEach((option, value) -> {
                     if (value != null && !value.isEmpty()) {
@@ -269,7 +315,7 @@ public record Jpx(Path storage,
             return digest.digest();
         }
 
-        private String join(String names) {
+        String join(String names) {
             return Arrays.stream(names.split(","))
                     .map(name -> folder.resolve(name).toString())
                     .collect(Collectors.joining(File.pathSeparator));
@@ -292,7 +338,7 @@ public record Jpx(Path storage,
 
     public static final String HELP = """
             Usage: jpx [--modular] [--java=<version>] [--docker[=<image>]] [--runtime=<name>] [--hash=<checksum>] [--pin]
-                       [-J<option>...] <target> [argument...]
+                       [--compile] [--aot] [-J<option>...] <target> [argument...]
 
             Runs the main entry point of a published module, or a single source file over
             the modules it imports, resolving and installing what it needs on first use.
@@ -323,7 +369,8 @@ public record Jpx(Path storage,
 
             Installations live in ~/.jenesis/jpx/ beside a jpx.properties descriptor
             listing paths, entry point and checksum, those of source files by what the
-            program imports and pins, so that programs importing alike share one.
+            program imports and pins, so that programs importing alike share one. What
+            --compile and --aot keep lives beside them, in program/ and aot/.
 
             Options:
               --modular           resolve purely over module descriptors, walking requires
@@ -358,6 +405,17 @@ public record Jpx(Path storage,
                                   command is one that runs. A source file has to pin
                                   every module it imports, and is refused with the
                                   lines to add otherwise
+              --compile           keep the classes of a source file, and start from them
+                                  while neither its sources, what it resolved to nor the
+                                  JDK changed, rather than compiling it for every run. The
+                                  classes of an earlier state are replaced
+              --aot               start from an ahead-of-time cache of the JVM, which the
+                                  first run trains and which takes that run longer. A
+                                  change of the JDK, the JVM's options or the program
+                                  trains it anew. A source file is compiled as by
+                                  --compile, and a program run with --docker is trained in
+                                  its container, into a cache of its own. The cache is not
+                                  covered by --hash
               -J<option>          pass the option to the JVM that runs the program, as
                                   -J-Xmx512m or -J-Xlog:gc
               --help              print this help""";
@@ -370,7 +428,7 @@ public record Jpx(Path storage,
     public static int run(Environment environment, String... arguments)
             throws IOException, InterruptedException {
         PathPlacement placement = PathPlacement.INFERRED;
-        boolean dockerized = false, pin = false;
+        boolean dockerized = false, pin = false, compile = false, aot = false;
         String image = null, runtime = null, checksum = null, java = null;
         int target = 0;
         List<String> jvm = new ArrayList<>();
@@ -379,6 +437,8 @@ public record Jpx(Path storage,
                 case "--modular" -> placement = PathPlacement.MODULE_PATH;
                 case "--docker" -> dockerized = true;
                 case "--pin" -> pin = true;
+                case "--compile" -> compile = true;
+                case "--aot" -> aot = true;
                 case "--help" -> {
                     environment.out().accept(HELP);
                     return 0;
@@ -411,26 +471,41 @@ public record Jpx(Path storage,
             environment.err().accept(HELP);
             return 64;
         }
-        SourceInfo source = arguments[target].endsWith(".java")
-                ? new SourceInfoParser(Platform.ofEnvironment(environment)).identify(Path.of(arguments[target]))
-                : null;
-        Command command = source == null ? Command.parse(arguments[target]) : null;
+        Path file = arguments[target].endsWith(".java") ? Path.of(arguments[target]) : null;
+        Command command = file == null ? Command.parse(arguments[target]) : null;
+        if (compile && file == null) {
+            throw new IllegalArgumentException("--compile keeps the classes of a source file, and "
+                    + arguments[target] + " is compiled already: use --aot to start it faster");
+        }
         if (placement == PathPlacement.MODULE_PATH && command != null && command.name().indexOf(':') >= 0) {
             throw new IllegalArgumentException("Pure module resolution requires a module name, "
                     + "not Maven coordinates: " + command.name());
         }
         Toolchain toolchain = java == null ? null : Toolchain.ofKeys(environment.keys()).version(java);
         Jpx jpx = Jpx.ofEnvironment(environment, placement);
+        SourceInfoParser parser = new SourceInfoParser(Platform.ofEnvironment(environment));
+        SourceInfo source = file == null ? null : compile || aot ? jpx.identify(parser, file) : parser.identify(file);
         Installation installation = source == null ? jpx.install(command) : jpx.install(source);
         if (toolchain != null) {
             installation = installation.home(toolchain.home());
         }
-        installation = installation.options(jvm);
+        installation = installation.options(jvm).err(environment.err());
         if (checksum == null && pin) {
             checksum = installation.properties().getProperty("checksum");
         }
         if (checksum != null) {
             installation.verify(checksum);
+        }
+        if (source != null && (compile || aot)) {
+            try {
+                installation = jpx.compile(installation);
+            } catch (SourceProgram.CompilationException _) {
+                environment.err().accept("error: compilation failed");
+                return 1;
+            }
+        }
+        if (aot) {
+            installation = installation.caches(jpx.storage().resolve("aot"));
         }
         List<String> remaining = List.of(arguments).subList(target + 1, arguments.length);
         List<String> options = new ArrayList<>();
@@ -439,6 +514,12 @@ public record Jpx(Path storage,
         }
         if (java != null) {
             options.add("--java=" + java);
+        }
+        if (compile) {
+            options.add("--compile");
+        }
+        if (aot) {
+            options.add("--aot");
         }
         jvm.forEach(option -> options.add("-J" + option));
         DockerizedJava docker = null;
@@ -581,17 +662,10 @@ public record Jpx(Path storage,
                 }
             });
         }
-        MessageDigest digest;
-        try {
-            digest = MessageDigest.getInstance(hashFunction.algorithm());
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
         List<String> lines = new ArrayList<>(List.of(placement.toString()));
         lines.addAll(new TreeSet<>(source.imports()));
         new TreeMap<>(versions).forEach((key, version) -> lines.add(key + " " + version));
-        digest.update(String.join("\n", lines).getBytes(StandardCharsets.UTF_8));
-        String name = HexFormat.of().formatHex(digest.digest());
+        String name = hashFunction.hash(lines);
         Path installations = storage.resolve("source"), folder = installations.resolve(name);
         if (Files.isRegularFile(folder.resolve(PROPERTIES))) {
             return new Installation(folder, hashFunction).source(source);
@@ -626,6 +700,19 @@ public record Jpx(Path storage,
             }
             return new Target(name, null, placement, resolution, null, properties);
         }).source(source);
+    }
+
+    public SourceInfo identify(SourceInfoParser parser, Path file) throws IOException {
+        return program(file).identify(parser, file);
+    }
+
+    public Installation compile(Installation installation) throws IOException, InterruptedException {
+        return installation.classes(program(installation.source().file()).compile(installation));
+    }
+
+    private SourceProgram program(Path file) {
+        return new SourceProgram(storage.resolve("program")
+                .resolve(hashFunction.hash(List.of(file.toAbsolutePath().normalize().toString()))), hashFunction);
     }
 
     private Installation install(Path installations, Resolving resolving) throws IOException {
@@ -860,7 +947,7 @@ public record Jpx(Path storage,
         return latest == null ? Optional.empty() : Optional.of(new Installation(latest, hashFunction));
     }
 
-    private static void clear(Path folder) throws IOException {
+    static void clear(Path folder) throws IOException {
         Files.walkFileTree(folder, new SimpleFileVisitor<>() {
             @Override
             public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) throws IOException {

@@ -1330,6 +1330,13 @@ library in a lesson, an exercise or a script:
 A `@jenesis.pin` line in the documentation comment of its `main` method fixes a
 version, as it does in a `module-info.java`.
 
+Two options make a program that is run again start faster. `--compile` keeps the
+classes of a source file until it changes, and `--aot` has the JVM keep an
+ahead-of-time cache of what the first run loaded, for a published program as well:
+
+    jpx --compile Students.java ada alan
+    jpx --aot org.junit.platform.console@6.1.3 --version
+
 ## 65. Running a build from another program - [`tools-api`](demo-83-tools-api/README.md)
 
 A build does not have to be a process of its own. `build.jenesis` publishes three

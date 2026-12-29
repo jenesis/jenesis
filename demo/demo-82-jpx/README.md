@@ -260,6 +260,35 @@ add:
 
 `--modular`, `--docker`, `--java` and `-J` apply unchanged.
 
+Starting faster
+---------------
+
+A source file is read and compiled for every run. `--compile` keeps its classes, and
+starts from them for as long as neither the sources, the resolved modules nor the JDK
+change:
+
+    java build/jenesis/Jpx.java --compile Students.java ada alan
+
+An edit to `Students.java` or `Names.java`, or a new source file beside them, compiles
+the program again and replaces what was kept.
+
+`--aot` goes further and has the JVM keep an ahead-of-time cache of the classes the
+program loads. The first run trains that cache and takes a moment longer for it; every
+later one starts from it:
+
+    java build/jenesis/Jpx.java --aot Students.java ada alan
+
+It implies `--compile` for a source file, and applies to a published program as well,
+named by its module or its coordinate:
+
+    java build/jenesis/Jpx.java --aot org.junit.platform.console@6.1.3 --version
+
+The cache holds what the first run loaded, so let that run do what the later ones will.
+Another JDK, another `-J` option or an edited source file trains it anew. With
+`--docker`, the program is trained in its container and never outside of it, into a
+cache that only such runs use. `--hash` covers the installed jars and neither the kept
+classes nor the cache.
+
 Where it resolves from
 ----------------------
 

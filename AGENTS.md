@@ -164,6 +164,14 @@ has javac attribute the file over its source root to learn which sibling files i
 pins, and the launcher compiles the file in memory into the unnamed module, which is why every resolved module is a root.
 A tag that `jpx` would not honour is refused, and a program needing one is a project.
 
+**`jpx --compile` and `--aot` keep what makes a run start faster**, below `~/.jenesis/jpx`. `SourceProgram` keeps, per
+source file, what `SourceInfoParser` read of it and one jar of its classes, named by the digest of every file read, the
+names of the source files beside them, the JDK and the compiler's options, which are those `java` compiles a source file
+with; a change replaces the jar. `AotCache` keeps, per target and container, one cache of the JVM in the same way. It
+records the first run and creates the cache in a second process, so that the JVM's messages about it never reach the
+program's output, and a recording that an interrupted run left is completed by the next. One run trains at a time, and
+any other runs without a cache meanwhile. A program run in a container is never trained outside of it.
+
 **A new property is added in three places**: the constructor that reads it, the catalogue behind the `configuration`
 selector in `Project.java` (`<key>|<default>|<description>`), and the reference table of the user documentation, in
 the same commit as a rename or removal. A property the code reads and the catalogue lacks, or a default that drifted,

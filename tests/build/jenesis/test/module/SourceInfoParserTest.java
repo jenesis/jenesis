@@ -225,6 +225,34 @@ public class SourceInfoParserTest {
                 .hasMessageContaining("Missing.java@<version>");
     }
 
+    @Test
+    public void names_the_class_that_java_runs() throws IOException {
+        assertThat(identify("void main() {}").mainClass()).isEqualTo("Sample");
+        assertThat(identify("package foo; class First { static void main(String[] args) {} } class Sample {}").mainClass())
+                .as("the first class runs where it has a main method")
+                .isEqualTo("foo.First");
+        assertThat(identify("package foo; class First {} class Sample { static void main(String[] args) {} }").mainClass())
+                .as("the class named as the file runs where the first has none")
+                .isEqualTo("foo.Sample");
+        assertThat(identify("class First { void main(int value) {} } class Sample { void main() {} }").mainClass())
+                .isEqualTo("Sample");
+        assertThat(identify("class First extends Base {} class Base { public static void main(String... args) {} }").mainClass())
+                .as("an inherited main method counts")
+                .isEqualTo("First");
+    }
+
+    @Test
+    public void names_the_files_it_read_and_the_folders_that_could_hold_another() throws IOException {
+        Path root = folder.toAbsolutePath().normalize();
+        Files.writeString(folder.resolve("Unrelated.java"), "class Unrelated {}");
+        Files.writeString(folder.resolve("Other.java"), "class Other {}");
+
+        SourceInfo info = identify("import foo.bar.*; void main() { new Other(); }");
+
+        assertThat(info.files()).containsExactly(root.resolve("Sample.java"), root.resolve("Other.java"));
+        assertThat(info.folders()).containsExactly(root, root.resolve("foo/bar"));
+    }
+
     private SourceInfo identify(String source) throws IOException {
         return identify(source, "linux");
     }
