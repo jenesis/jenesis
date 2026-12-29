@@ -587,9 +587,10 @@ public record Jpx(Path storage,
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
-        digest.update((placement + "\n"
-                + String.join("\n", new TreeSet<>(source.imports())) + "\n"
-                + new TreeMap<>(versions)).getBytes(StandardCharsets.UTF_8));
+        List<String> lines = new ArrayList<>(List.of(placement.toString()));
+        lines.addAll(new TreeSet<>(source.imports()));
+        new TreeMap<>(versions).forEach((key, version) -> lines.add(key + " " + version));
+        digest.update(String.join("\n", lines).getBytes(StandardCharsets.UTF_8));
         String name = HexFormat.of().formatHex(digest.digest());
         Path installations = storage.resolve("source"), folder = installations.resolve(name);
         if (Files.isRegularFile(folder.resolve(PROPERTIES))) {
