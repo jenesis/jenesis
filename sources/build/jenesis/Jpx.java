@@ -10,6 +10,8 @@ import build.jenesis.maven.MavenPomResolver;
 import build.jenesis.maven.MavenRepository;
 import build.jenesis.module.JenesisRepository;
 import build.jenesis.module.ModularJarResolver;
+import build.jenesis.module.SourceInfo;
+import build.jenesis.module.SourceInfoParser;
 import build.jenesis.step.ProcessBuildStep;
 import build.jenesis.step.ProcessHandler;
 
@@ -84,18 +86,26 @@ public record Jpx(Path storage,
         }
     }
 
-    public record Installation(Path folder, HashDigestFunction hashFunction, Path home, List<String> options) {
+    public record Installation(Path folder,
+                               HashDigestFunction hashFunction,
+                               Path home,
+                               List<String> options,
+                               SourceInfo source) {
 
         public Installation(Path folder, HashDigestFunction hashFunction) {
-            this(folder, hashFunction, Path.of(System.getProperty("java.home")), List.of());
+            this(folder, hashFunction, Path.of(System.getProperty("java.home")), List.of(), null);
         }
 
         public Installation home(Path home) {
-            return new Installation(folder, hashFunction, home, options);
+            return new Installation(folder, hashFunction, home, options, source);
         }
 
         public Installation options(List<String> options) {
-            return new Installation(folder, hashFunction, home, List.copyOf(options));
+            return new Installation(folder, hashFunction, home, List.copyOf(options), source);
+        }
+
+        public Installation source(SourceInfo source) {
+            return new Installation(folder, hashFunction, home, options, source);
         }
 
         public SequencedProperties properties() throws IOException {
@@ -113,7 +123,8 @@ public record Jpx(Path storage,
             }
             String computed = HexFormat.of().formatHex(checksum(names));
             if (!computed.startsWith(expected)) {
-                throw new IllegalStateException("Checksum mismatch for " + folder.getFileName()
+                throw new IllegalStateException("Checksum mismatch for "
+                        + (source == null ? folder.getFileName() : source.file())
                         + ": expected a digest starting with " + expected + " but computed " + computed);
             }
             return this;
@@ -173,15 +184,34 @@ public record Jpx(Path storage,
             SequencedProperties properties = properties();
             String name = properties.getProperty("name"), version = properties.getProperty("version");
             String checksum = properties.getProperty("checksum");
+            List<String> command = new ArrayList<>();
+            command.add("jpx");
+            command.addAll(options);
+            command.add("--hash=" + checksum);
+            if (source != null) {
+                List<String> unpinned = new ArrayList<>();
+                for (String module : properties.entries("modules")) {
+                    int at = module.indexOf('@');
+                    String pin = source.versions().getOrDefault("module/" + module.substring(0, at), "").split(" ")[0];
+                    if (pin.isEmpty() || pin.startsWith(":") && pin.indexOf(':', 1) < 0) {
+                        unpinned.add(" * @jenesis.pin " + module.substring(0, at) + " "
+                                + (pin.isEmpty() ? "" : pin + ":") + module.substring(at + 1) + "\n");
+                    }
+                }
+                if (!unpinned.isEmpty()) {
+                    throw new IllegalStateException(source.file() + " imports modules without a version, so that no"
+                            + " command repeats this run - pin what they resolved to in a documentation comment above"
+                            + " its first import:\n\n/**\n" + String.join("", unpinned) + " */");
+                }
+                command.add(source.file().toString());
+                command.addAll(arguments);
+                return command;
+            }
             if (name == null || version == null || checksum == null) {
                 throw new IllegalStateException("The installation " + folder.getFileName()
                         + " does not record a name, a version and a checksum"
                         + " - reinstall the target to pin what it resolved to");
             }
-            List<String> command = new ArrayList<>();
-            command.add("jpx");
-            command.addAll(options);
-            command.add("--hash=" + checksum);
             command.add(name + "@" + version + (mainClass == null ? "" : "/" + mainClass));
             command.addAll(arguments);
             return command;
@@ -190,7 +220,9 @@ public record Jpx(Path storage,
         public List<String> javaArguments(String mainClass, List<String> arguments, Path argumentFile)
                 throws IOException {
             SequencedProperties properties = properties();
-            String main = mainClass == null ? properties.getProperty("mainClass") : mainClass;
+            String main = source == null
+                    ? mainClass == null ? properties.getProperty("mainClass") : mainClass
+                    : source.file().toString();
             if (main == null) {
                 throw new IllegalStateException("No main class: the installation " + folder.getFileName()
                         + " declares neither a module main class nor a Main-Class manifest attribute"
@@ -244,14 +276,28 @@ public record Jpx(Path storage,
         }
     }
 
+    private record Target(String folder,
+                          String name,
+                          PathPlacement placement,
+                          Resolver.Resolution resolution,
+                          Path root,
+                          SequencedProperties properties) {
+    }
+
+    @FunctionalInterface
+    private interface Resolving {
+
+        Target resolve(Executor executor, Map<String, Repository> repositories) throws IOException;
+    }
+
     public static final String HELP = """
             Usage: jpx [--modular] [--java=<version>] [--docker[=<image>]] [--runtime=<name>] [--hash=<checksum>] [--pin]
                        [-J<option>...] <target> [argument...]
 
-            Runs the main entry point of a published module, resolving and installing
-            it on first use.
+            Runs the main entry point of a published module, or a single source file over
+            the modules it imports, resolving and installing what it needs on first use.
 
-            Target: <name>[@<version>][/<main-class>]
+            Target: <name>[@<version>][/<main-class>] or <file>.java
 
               The name is a module name, its coordinates discovered as a POM and the
               graph read from Maven metadata, or a <groupId>:<artifactId> pair, resolved
@@ -265,8 +311,18 @@ public record Jpx(Path storage,
               <groupId>:<artifactId> pair names an artifact rather than a module, and
               runs on the class path in full.
 
-            Installations live in ~/.jenesis/jpx/<name>@<version>/ beside a
-            jpx.properties descriptor listing paths, entry point and checksum.
+              A target ending in .java is a source file, which java compiles in memory
+              and runs. Every module of an import module declaration in that file is
+              resolved as a module name is, unless the JDK holds it. A version is pinned
+              in a documentation comment above the first import, one line per module, as
+
+                @jenesis.pin <module> <version> [<algorithm>/<hash>]
+
+              and the versions resolved first are kept for a file that pins none.
+
+            Installations live in ~/.jenesis/jpx/ beside a jpx.properties descriptor
+            listing paths, entry point and checksum, those of source files by what the
+            file imports and pins, so that files importing alike share one.
 
             Options:
               --modular           resolve purely over module descriptors, walking requires
@@ -298,7 +354,9 @@ public record Jpx(Path storage,
                                   to. The jars are verified before anything is printed
                                   - against --hash where one is given, and against the
                                   installation's own digest otherwise - so a printed
-                                  command is one that runs
+                                  command is one that runs. A source file has to pin
+                                  every module it imports, and is refused with the
+                                  lines to add otherwise
               -J<option>          pass the option to the JVM that runs the program, as
                                   -J-Xmx512m or -J-Xlog:gc
               --help              print this help""";
@@ -352,13 +410,17 @@ public record Jpx(Path storage,
             environment.err().accept(HELP);
             return 64;
         }
-        Command command = Command.parse(arguments[target]);
-        if (placement == PathPlacement.MODULE_PATH && command.name().indexOf(':') >= 0) {
+        SourceInfo source = arguments[target].endsWith(".java")
+                ? new SourceInfoParser(Platform.ofEnvironment(environment)).identify(Path.of(arguments[target]))
+                : null;
+        Command command = source == null ? Command.parse(arguments[target]) : null;
+        if (placement == PathPlacement.MODULE_PATH && command != null && command.name().indexOf(':') >= 0) {
             throw new IllegalArgumentException("Pure module resolution requires a module name, "
                     + "not Maven coordinates: " + command.name());
         }
         Toolchain toolchain = java == null ? null : Toolchain.ofKeys(environment.keys()).version(java);
-        Installation installation = Jpx.ofEnvironment(environment, placement).install(command);
+        Jpx jpx = Jpx.ofEnvironment(environment, placement);
+        Installation installation = source == null ? jpx.install(command) : jpx.install(source);
         if (toolchain != null) {
             installation = installation.home(toolchain.home());
         }
@@ -384,21 +446,29 @@ public record Jpx(Path storage,
             docker = (image == null
                     ? new DockerizedJava(workingDirectory)
                     : new DockerizedJava(workingDirectory, image)).runtime(runtime);
+            if (source != null) {
+                Path file = source.file().toAbsolutePath().normalize();
+                if (!file.startsWith(workingDirectory)) {
+                    docker = docker.mount(file.getParent(), file.getParent().toString(), true);
+                    installation = installation.source(source.file(file));
+                }
+            }
             options.add(image == null ? "--docker" : "--docker=" + image);
             if (runtime != null) {
                 options.add("--runtime=" + runtime);
             }
         }
+        String mainClass = command == null ? null : command.mainClass();
         if (pin) {
-            environment.out().accept(String.join(" ", installation.pinned(options, command.mainClass(), remaining)));
+            environment.out().accept(String.join(" ", installation.pinned(options, mainClass, remaining)));
             environment.out().accept(String.join(" ", docker == null
-                                                 ? installation.command(command.mainClass(), remaining)
-                                                 : installation.command(command.mainClass(), remaining, docker)));
+                                                 ? installation.command(mainClass, remaining)
+                                                 : installation.command(mainClass, remaining, docker)));
             return 0;
         }
         return docker == null
-                ? installation.launch(command.mainClass(), remaining)
-                : installation.launch(command.mainClass(), remaining, docker);
+                ? installation.launch(mainClass, remaining)
+                : installation.launch(mainClass, remaining, docker);
     }
 
     public Installation install(String target) throws IOException {
@@ -424,11 +494,7 @@ public record Jpx(Path storage,
                 return new Installation(folder, hashFunction);
             }
         }
-        Path installations = Files.createDirectories(layout(command));
-        Path staging = Files.createTempDirectory(installations, "staging-");
-        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            Map<String, Repository> repositories = new LinkedHashMap<>();
-            this.repositories.forEach((name, repository) -> repositories.put(name, repository.spilled(staging)));
+        return install(layout(command), (executor, repositories) -> {
             Resolver.Resolution resolution;
             String version = command.version(), root;
             int colon = command.name().indexOf(':');
@@ -492,13 +558,87 @@ public record Jpx(Path storage,
                 }
             }
             SAFE_SEGMENT.accept("version", version);
-            Installation installation = new Installation(installations.resolve(command.folder(version)), hashFunction);
+            SequencedProperties properties = new SequencedProperties();
+            properties.setProperty("name", command.name());
+            properties.setProperty("version", version);
+            return new Target(command.folder(version),
+                    command.name(),
+                    colon < 0 ? placement : PathPlacement.CLASS_PATH,
+                    resolution,
+                    resolution.artifacts().get(root).file(),
+                    properties);
+        });
+    }
+
+    public Installation install(SourceInfo source) throws IOException {
+        Resolver resolver = resolvers.get("module");
+        SequencedMap<String, String> versions = new LinkedHashMap<>();
+        for (String prefix : Stream.concat(Stream.of("module"), resolver.managedPrefixes().stream()).toList()) {
+            source.versions().forEach((key, version) -> {
+                if (key.startsWith(prefix + "/")) {
+                    versions.putIfAbsent(key.substring(prefix.length() + 1), version);
+                }
+            });
+        }
+        MessageDigest digest;
+        try {
+            digest = MessageDigest.getInstance(hashFunction.algorithm());
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+        digest.update((placement + "\n"
+                + String.join("\n", new TreeSet<>(source.imports())) + "\n"
+                + new TreeMap<>(versions)).getBytes(StandardCharsets.UTF_8));
+        String name = HexFormat.of().formatHex(digest.digest());
+        Path installations = storage.resolve("source"), folder = installations.resolve(name);
+        if (Files.isRegularFile(folder.resolve(PROPERTIES))) {
+            return new Installation(folder, hashFunction).source(source);
+        }
+        return install(installations, (executor, repositories) -> {
+            SequencedMap<String, SequencedSet<String>> coordinates = new LinkedHashMap<>();
+            source.imports().forEach(module -> coordinates.put(module, Collections.emptyNavigableSet()));
+            Resolver.Resolution resolution = resolver.dependencies(executor,
+                    "module",
+                    repositories,
+                    coordinates,
+                    versions,
+                    Collections.emptyNavigableMap(),
+                    Map.of(),
+                    DependencyScope.RUNTIME);
+            List<String> modules = new ArrayList<>();
+            for (String module : source.imports()) {
+                Resolver.Vertex vertex = resolution.vertices().values().stream()
+                        .filter(candidate -> module.equals(candidate.module()))
+                        .findFirst()
+                        .orElseThrow(() -> new IllegalStateException("The jar resolved for module " + module
+                                + " declares no module of that name, so that " + source.file() + " cannot import it"));
+                if (vertex.resolvedVersion() == null) {
+                    throw new IllegalStateException("Cannot determine a version for " + module + " imported by "
+                            + source.file() + " - pin one as @jenesis.pin " + module + " <version>");
+                }
+                modules.add(module + "@" + vertex.resolvedVersion());
+            }
+            SequencedProperties properties = new SequencedProperties();
+            if (!modules.isEmpty()) {
+                properties.setProperty("modules", String.join(",", modules));
+            }
+            return new Target(name, null, placement, resolution, null, properties);
+        }).source(source);
+    }
+
+    private Installation install(Path installations, Resolving resolving) throws IOException {
+        Path staging = Files.createTempDirectory(Files.createDirectories(installations), "staging-");
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            Map<String, Repository> repositories = new LinkedHashMap<>();
+            this.repositories.forEach((name, repository) -> repositories.put(name, repository.spilled(staging)));
+            Target target = resolving.resolve(executor, repositories);
+            Installation installation = new Installation(installations.resolve(target.folder()), hashFunction);
             if (!Files.isRegularFile(installation.folder().resolve(PROPERTIES))) {
-                try (FileChannel channel = FileChannel.open(installations.resolve(command.folder(version) + ".lock"),
+                try (FileChannel channel = FileChannel.open(installations.resolve(target.folder() + ".lock"),
                         StandardOpenOption.CREATE,
                         StandardOpenOption.WRITE); FileLock _ = channel.lock()) {
                     if (!Files.isRegularFile(installation.folder().resolve(PROPERTIES))) {
-                        materialize(command, version, resolution, resolution.artifacts().get(root).file(), staging, installation);
+                        materialize(target, staging, installation);
                     }
                 }
             }
@@ -511,28 +651,21 @@ public record Jpx(Path storage,
         }
     }
 
-    private void materialize(Command command,
-                             String version,
-                             Resolver.Resolution resolution,
-                             Path root,
-                             Path staging,
-                             Installation installation) throws IOException {
+    private void materialize(Target target, Path staging, Installation installation) throws IOException {
         Path folder = installation.folder();
         if (Files.exists(folder)) {
             clear(folder);
             Files.delete(folder);
         }
         Files.move(staging, folder);
-        if (root.startsWith(staging)) {
+        Path root = target.root();
+        if (root != null && root.startsWith(staging)) {
             root = folder.resolve(root.getFileName());
         }
-        PathPlacement placement = command.name().indexOf(':') >= 0
-                ? PathPlacement.CLASS_PATH
-                : this.placement;
         SequencedMap<String, Path> jars = new TreeMap<>();
         SequencedMap<String, String> tokens = new LinkedHashMap<>(), names = new LinkedHashMap<>();
         SequencedMap<Path, String> renamed = new LinkedHashMap<>();
-        for (Map.Entry<String, Resolver.Resolved> entry : resolution.artifacts().entrySet()) {
+        for (Map.Entry<String, Resolver.Resolved> entry : target.resolution().artifacts().entrySet()) {
             String dependency = entry.getKey();
             Path file = entry.getValue().file();
             Path source = file.startsWith(staging) ? folder.resolve(file.getFileName()) : file;
@@ -543,24 +676,24 @@ public record Jpx(Path storage,
                 name = identity == null
                         ? PathPlacement.fileName(coordinate)
                         : PathPlacement.fileName(coordinate, identity.name(), true);
-                Path target = folder.resolve(name);
-                if (jars.putIfAbsent(name, target) != null) {
+                Path jar = folder.resolve(name);
+                if (jars.putIfAbsent(name, jar) != null) {
                     throw new IllegalStateException(dependency
                             + " and another artifact are both installed as "
                             + name
                             + " within "
                             + folder.getFileName());
                 }
-                if (!source.equals(target)) {
+                if (!source.equals(jar)) {
                     if (source.startsWith(folder)) {
-                        Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+                        Files.move(source, jar, StandardCopyOption.REPLACE_EXISTING);
                     } else {
-                        BuildStep.linkOrCopy(target, source);
+                        BuildStep.linkOrCopy(jar, source);
                     }
                 }
                 renamed.put(source, name);
                 if (source.equals(root)) {
-                    root = target;
+                    root = jar;
                 }
             } else if (source.equals(root)) {
                 root = folder.resolve(name);
@@ -572,25 +705,36 @@ public record Jpx(Path storage,
             }
         }
         root = rename(jars, tokens, names, folder, root);
-        ModuleDescriptor descriptor = PathPlacement.moduleDescriptor(root);
-        if (placement != PathPlacement.CLASS_PATH
-                && (descriptor == null || !descriptor.name().equals(command.name()))) {
-            throw new IllegalStateException("The jar resolved for module " + command.name() + " is named "
-                    + (descriptor == null ? "nothing" : descriptor.name()) + " - the repository mapping appears stale");
-        }
-        String mainModule = placement.modular() && descriptor != null ? descriptor.name() : null;
-        String mainClass = descriptor == null || descriptor.mainClass().isEmpty()
-                ? PathPlacement.mainClass(root)
-                : descriptor.mainClass().get();
-        List<String> modulepath = new ArrayList<>(), classpath = new ArrayList<>();
+        SequencedProperties properties = target.properties();
         ModuleGraph graph = new ModuleGraph();
+        if (root == null) {
+            graph.unnamed();
+        } else {
+            ModuleDescriptor descriptor = PathPlacement.moduleDescriptor(root);
+            if (target.placement() != PathPlacement.CLASS_PATH
+                    && (descriptor == null || !descriptor.name().equals(target.name()))) {
+                throw new IllegalStateException("The jar resolved for module " + target.name() + " is named "
+                        + (descriptor == null ? "nothing" : descriptor.name())
+                        + " - the repository mapping appears stale");
+            }
+            String mainClass = descriptor == null || descriptor.mainClass().isEmpty()
+                    ? PathPlacement.mainClass(root)
+                    : descriptor.mainClass().get();
+            if (mainClass != null) {
+                properties.setProperty("mainClass", mainClass);
+            }
+            if (target.placement().modular() && descriptor != null) {
+                properties.setProperty("mainModule", descriptor.name());
+            }
+        }
+        List<String> modulepath = new ArrayList<>(), classpath = new ArrayList<>();
         SequencedMap<String, Boolean> placed = new LinkedHashMap<>();
         for (Map.Entry<String, Path> entry : jars.entrySet()) {
-            boolean module = graph.place(placement, folder.resolve(entry.getKey()));
+            boolean module = graph.place(target.placement(), folder.resolve(entry.getKey()));
             (module ? modulepath : classpath).add(entry.getKey());
             placed.put(entry.getKey(), module);
         }
-        for (String token : PathPlacement.nativeAccess(root)) {
+        for (String token : root == null ? Collections.<String>emptyNavigableSet() : PathPlacement.nativeAccess(root)) {
             int slash = token.indexOf('/');
             String name = null;
             if (slash < 0) {
@@ -609,15 +753,6 @@ public record Jpx(Path storage,
             if (name != null && placed.containsKey(name)) {
                 graph.enableNativeAccess(folder.resolve(name), placed.get(name));
             }
-        }
-        SequencedProperties properties = new SequencedProperties();
-        properties.setProperty("name", command.name());
-        properties.setProperty("version", version);
-        if (mainClass != null) {
-            properties.setProperty("mainClass", mainClass);
-        }
-        if (mainModule != null) {
-            properties.setProperty("mainModule", mainModule);
         }
         if (!modulepath.isEmpty()) {
             properties.setProperty("modulepath", String.join(",", modulepath));
@@ -693,7 +828,7 @@ public record Jpx(Path storage,
             names.put(dependency, name);
             PathPlacement.aliased(target, alias, dependency);
             Files.writeString(PathPlacement.declaration(target), alias);
-            if (root.equals(source)) {
+            if (source.equals(root)) {
                 root = target;
             }
         }

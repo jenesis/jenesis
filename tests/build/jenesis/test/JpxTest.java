@@ -8,6 +8,7 @@ import build.jenesis.HashDigestFunction;
 import build.jenesis.Jpx;
 import build.jenesis.ModuleGraph;
 import build.jenesis.PathPlacement;
+import build.jenesis.Platform;
 import build.jenesis.Repository;
 import build.jenesis.RepositoryItem;
 import build.jenesis.Resolver;
@@ -18,6 +19,8 @@ import build.jenesis.maven.MavenModuleResolver;
 import build.jenesis.maven.MavenPomResolver;
 import build.jenesis.module.JenesisModuleRepository;
 import build.jenesis.module.ModularJarResolver;
+import build.jenesis.module.SourceInfo;
+import build.jenesis.module.SourceInfoParser;
 import java.util.jar.Attributes;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -55,6 +58,16 @@ public class JpxTest {
                     java.nio.file.Files.writeString(java.nio.file.Path.of(arguments[0]), "plain");
                     System.exit(5);
                 }
+            }
+            """;
+
+    private static final String COMPACT_SOURCE = """
+            import module tool.main;
+            import module tool.lib;
+
+            void main(String[] arguments) throws Exception {
+                Files.writeString(Path.of(arguments[0]), "compact " + Lib.value());
+                System.exit(3);
             }
             """;
 
@@ -808,6 +821,135 @@ public class JpxTest {
         }
     }
 
+    @Test
+    public void launches_a_source_file_over_the_modules_it_imports() throws IOException, InterruptedException {
+        addMavenTool();
+        addDiscoveryPom(null);
+        addLibraryDiscoveryPom();
+
+        Jpx.Installation installation = jpx().install(source("Compact.java", COMPACT_SOURCE));
+
+        SequencedProperties properties = installation.properties();
+        assertThat(installation.folder().getParent()).isEqualTo(storage.resolve("source"));
+        assertThat(properties.getProperty("modules")).isEqualTo("tool.main@1.0,tool.lib@1.0");
+        assertThat(properties.getProperty("modulepath")).isEqualTo("tool.lib-1.0.jar,tool.main-1.0.jar");
+        assertThat(properties.getProperty("mainModule")).isNull();
+        assertThat(properties.getProperty(ModuleGraph.JAVA_OPTIONS))
+                .as("the source is compiled into the unnamed module, which roots no module by itself")
+                .isEqualTo("--add-modules=ALL-MODULE-PATH,ALL-DEFAULT");
+        Path marker = work.resolve("marker.txt");
+        assertThat(installation.launch(List.of(marker.toString()))).isEqualTo(3);
+        assertThat(marker).hasContent("compact from-lib");
+    }
+
+    @Test
+    public void launches_a_source_file_over_a_pure_module_resolution() throws IOException, InterruptedException {
+        addModularJars(true);
+
+        Jpx.Installation installation = modularJpx().install(source("Compact.java", """
+                /**
+                 * @jenesis.pin tool.main 1.0
+                 * @jenesis.pin tool.lib 1.0
+                 */
+                """ + COMPACT_SOURCE));
+
+        Path marker = work.resolve("marker.txt");
+        assertThat(installation.launch(List.of(marker.toString()))).isEqualTo(3);
+        assertThat(marker).hasContent("compact from-lib");
+    }
+
+    @Test
+    public void launches_a_source_file_that_imports_no_module_without_resolving() throws IOException, InterruptedException {
+        Path marker = work.resolve("marker.txt");
+
+        assertThat(jpx().install(source("Plain.java", """
+                void main(String[] arguments) throws Exception {
+                    Files.writeString(Path.of(arguments[0]), "plain");
+                    System.exit(4);
+                }
+                """)).launch(List.of(marker.toString()))).isEqualTo(4);
+        assertThat(marker).hasContent("plain");
+    }
+
+    @Test
+    public void source_files_that_import_alike_share_an_installation() throws IOException {
+        addMavenTool();
+        addDiscoveryPom(null);
+        addDiscoveryPom("1.0");
+        Jpx jpx = jpx();
+        Path folder = jpx.install(source("First.java", "import module tool.main; void main() {}")).folder();
+
+        assertThat(jpx.install(source("Second.java", "import module tool.main; void main() { }")).folder())
+                .isEqualTo(folder);
+        assertThat(jpx.install(source("Third.java", """
+                /** @jenesis.pin tool.main 1.0 */
+                import module tool.main;
+                void main() {}
+                """)).folder())
+                .as("a pin is part of what is asked for, whatever an unpinned import resolved to")
+                .isNotEqualTo(folder);
+    }
+
+    @Test
+    public void a_source_file_resolves_the_version_it_pins() throws IOException {
+        addMavenTool();
+        addDiscoveryPom("1.0");
+        String source = "import module tool.main;\nvoid main() {}\n";
+
+        assertThatThrownBy(() -> jpx().install(source("Unpinned.java", source)))
+                .as("only the version the pin names is discoverable")
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(jpx().install(source("Pinned.java", "/** @jenesis.pin tool.main 1.0 */\n" + source))
+                .properties()
+                .getProperty("modules")).isEqualTo("tool.main@1.0");
+    }
+
+    @Test
+    public void a_source_file_refuses_a_jar_that_a_pinned_checksum_does_not_match() throws IOException {
+        addMavenTool();
+        addDiscoveryPom("1.0");
+        SourceInfo source = source("Pinned.java", """
+                /** @jenesis.pin tool.main 1.0 SHA-256/%s */
+                import module tool.main;
+                void main() {}
+                """.formatted("00".repeat(32)));
+
+        assertThatThrownBy(() -> jpx().install(source)).hasStackTraceContaining("Mismatched digest");
+        try (Stream<Path> entries = Files.list(storage.resolve("source"))) {
+            assertThat(entries).isEmpty();
+        }
+    }
+
+    @Test
+    public void pinned_command_of_a_source_file_names_the_pins_it_lacks() throws IOException {
+        addMavenTool();
+        addDiscoveryPom(null);
+        addDiscoveryPom("1.0");
+        addLibraryDiscoveryPom();
+        Jpx.Installation unpinned = jpx().install(source("Compact.java", """
+                /** @jenesis.pin tool.main 1.0 */
+                """ + COMPACT_SOURCE));
+
+        assertThatThrownBy(() -> unpinned.pinned(List.of("run")))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageEndingWith("/**\n * @jenesis.pin tool.lib 1.0\n */");
+
+        SourceInfo source = source("Pinned.java", "/** @jenesis.pin tool.main 1.0 */\nimport module tool.main;\n");
+        Jpx.Installation pinned = jpx().install(source);
+        assertThat(pinned.pinned(List.of("run"))).containsExactly("jpx",
+                "--hash=" + pinned.properties().getProperty("checksum"),
+                source.file().toString(),
+                "run");
+        assertThat(pinned.command(List.of("run"))).endsWith(source.file().toString(), "run");
+    }
+
+    @Test
+    public void reads_a_target_that_ends_in_java_as_a_source_file() {
+        assertThatThrownBy(() -> Jpx.run(Environment.NONE, work.resolve("Missing.java").toString()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("No source file");
+    }
+
     private static String read(RepositoryItem item) throws IOException {
         try (InputStream stream = item.toInputStream()) {
             return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
@@ -973,6 +1115,19 @@ public class JpxTest {
                                 <version>1.0</version>
                             </dependency>
                 """ : ""));
+    }
+
+    private void addLibraryDiscoveryPom() throws IOException {
+        Files.writeString(Files.createDirectories(jenesisRepoFolder.resolve("tool.lib")).resolve("tool.lib.pom"), """
+                <project xmlns="http://maven.apache.org/POM/4.0.0">
+                    <groupId>org.example</groupId>
+                    <artifactId>tool-lib</artifactId>
+                    <version>1.0</version>
+                </project>""");
+    }
+
+    private SourceInfo source(String name, String content) throws IOException {
+        return new SourceInfoParser(new Platform()).identify(Files.writeString(work.resolve(name), content));
     }
 
     private void addModularJars(boolean versioned) throws IOException {
