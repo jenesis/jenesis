@@ -915,6 +915,20 @@ public class JpxTest {
     }
 
     @Test
+    public void a_pin_that_reads_as_two_shares_no_installation_with_them() throws IOException {
+        addMavenTool();
+        addDiscoveryPom("1.0");
+        String source = "import module tool.main;\n/**\n%s */\nvoid main() {}\n";
+        Jpx jpx = jpx();
+        jpx.install(source("Two.java", source.formatted(" * @jenesis.pin tool.main 1.0\n * @jenesis.pin tool.other x/y\n")));
+
+        assertThatThrownBy(() -> jpx.install(source("One.java",
+                source.formatted(" * @jenesis.pin tool.main 1.0, tool.other=x/y\n"))))
+                .as("a version that does not exist is resolved, and fails, rather than found installed")
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     public void a_source_file_resolves_the_version_it_pins() throws IOException {
         addMavenTool();
         addDiscoveryPom("1.0");
