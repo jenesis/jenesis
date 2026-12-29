@@ -568,11 +568,21 @@ public record Jpx(Path storage,
         }
         Path home = Files.createTempDirectory("jpx-");
         try {
+            List<String> identities = new ArrayList<>(List.of(AotCache.identity(Path.of(System.getProperty("java.home"))
+                    .resolve("lib")
+                    .resolve("modules"))));
+            for (String folder : modulepath.split(Pattern.quote(File.pathSeparator))) {
+                try (Stream<Path> files = Files.walk(Path.of(folder), 1)) {
+                    for (Path file : files.filter(Files::isRegularFile).sorted().toList()) {
+                        identities.add(AotCache.identity(file));
+                    }
+                }
+            }
             new AotCache(cache.getParent(),
                     cache.getFileName().toString().replaceFirst("\\.aot$", ""),
                     new Installation(home, new HashDigestFunction("SHA-256")).java(),
                     null,
-                    err).train(List.of("-Duser.home=" + home,
+                    err).train(String.join("\n", identities), List.of("-Duser.home=" + home,
                     "-p",
                     modulepath,
                     "-m",

@@ -9,19 +9,19 @@ record AotCache(Path folder, String state, Path java, DockerizedJava docker, Con
     private static final Pattern OBSERVING = Pattern.compile(
             "-Xlog.*|-Xrun.*|-agentlib:.*|-agentpath:.*|-javaagent:.*|-XX:StartFlightRecording.*");
 
-    void train(List<String> arguments) throws IOException, InterruptedException {
+    void train(String identity, List<String> arguments) throws IOException, InterruptedException {
         Path cache = folder.resolve(state + ".aot"), existing = folder;
         while (!Files.isDirectory(existing)) {
             existing = existing.getParent();
         }
-        if (Files.isRegularFile(cache) || !Files.isWritable(existing)) {
+        if (trained(cache, identity) || !Files.isWritable(existing)) {
             return;
         }
         Files.createDirectories(folder);
         try (FileChannel channel = FileChannel.open(folder.resolveSibling(folder.getFileName() + ".lock"),
                 StandardOpenOption.CREATE,
                 StandardOpenOption.WRITE); FileLock lock = locked(channel)) {
-            if (lock == null || Files.isRegularFile(cache)) {
+            if (lock == null || trained(cache, identity)) {
                 return;
             }
             Path recording = folder.resolve(state + "-" + UUID.randomUUID() + ".conf");
@@ -36,10 +36,17 @@ record AotCache(Path folder, String state, Path java, DockerizedJava docker, Con
                 process.waitFor();
             }
             String failure = Files.isRegularFile(recording) ? create(recording, cache, arguments) : output.toString().strip();
-            if (failure != null) {
+            if (failure == null) {
+                Files.writeString(folder.resolve(state + ".identity"), identity);
+            } else {
                 err.accept("jpx: no AOT cache was created for jpx itself: " + failure);
             }
         }
+    }
+
+    private boolean trained(Path cache, String identity) throws IOException {
+        Path recorded = folder.resolve(state + ".identity");
+        return Files.isRegularFile(cache) && Files.isRegularFile(recorded) && Files.readString(recorded).equals(identity);
     }
 
     int launch(List<String> arguments) throws IOException, InterruptedException {
