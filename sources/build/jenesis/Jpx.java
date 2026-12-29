@@ -415,7 +415,9 @@ public record Jpx(Path storage,
                                   trains it anew. A source file is compiled as by
                                   --compile, and a program run with --docker is trained in
                                   its container, into a cache of its own. The cache is not
-                                  covered by --hash
+                                  covered by --hash. An installed jpx also trains a cache
+                                  for itself then, once for each JDK, inside its own
+                                  installation, and starts from it with --aot
               -J<option>          pass the option to the JVM that runs the program, as
                                   -J-Xmx512m or -J-Xlog:gc
               --help              print this help""";
@@ -548,9 +550,41 @@ public record Jpx(Path storage,
                                                  : installation.command(mainClass, remaining, docker)));
             return 0;
         }
-        return docker == null
+        int code = docker == null
                 ? installation.launch(mainClass, remaining)
                 : installation.launch(mainClass, remaining, docker);
+        Path cache = environment.path("jpx.cache", Setting.COMMAND);
+        if (aot && cache != null) {
+            train(cache, environment.err());
+        }
+        return code;
+    }
+
+    private static void train(Path cache, Consumer<String> err) throws IOException, InterruptedException {
+        String modulepath = System.getProperty("jdk.module.path");
+        if (modulepath == null || !cache.getFileName().toString().endsWith(".aot")) {
+            throw new IllegalStateException("jenesis.jpx.cache names the .aot file of a jpx that runs from a module path"
+                    + " and is set by its start script: " + cache);
+        }
+        Path home = Files.createTempDirectory("jpx-");
+        try {
+            new AotCache(cache.getParent(),
+                    cache.getFileName().toString().replaceFirst("\\.aot$", ""),
+                    new Installation(home, new HashDigestFunction("SHA-256")).java(),
+                    null,
+                    err).train(List.of("-Duser.home=" + home,
+                    "-p",
+                    modulepath,
+                    "-m",
+                    "build.jenesis/" + Jpx.class.getName(),
+                    "--compile",
+                    Files.writeString(home.resolve("Training.java"), "void main() {}").toString()));
+        } catch (IOException e) {
+            err.accept("jpx: no AOT cache was created for jpx itself: " + e);
+        } finally {
+            clear(home);
+            Files.delete(home);
+        }
     }
 
     public Installation install(String target) throws IOException {

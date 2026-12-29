@@ -5143,6 +5143,7 @@ public record Project(
                 execute.readable||Extra read-only container mounts
                 execute.writable||Extra writable container mounts
                 execute.env||Host environment variables to forward
+                jpx.cache||The file of the AOT cache that jpx itself starts from under --aot, which such a run creates where it is missing; the start script of an installed jpx names it, inside the installation, and only the command line may set it
                 sbom.cyclonedx|true|Emit a CycloneDX SBOM; sbom.properties selects its format
                 graalvm.license||Licence the SBOM beside a native image records for the GraalVM that compiled it, as an SPDX identifier or a name; empty records none
                 license.compliance|true|Run the license check a licensing.properties activates

@@ -44,8 +44,8 @@ set "PROJ=%TMPDIR%\proj"
 mkdir "%PROJ%"
 set "OUTFILE=%TMPDIR%\out.txt"
 
-REM [1/13] jenesis-version on fresh directory: exit 1, reports missing build/jenesis
-echo [1/13] jenesis-version on fresh directory
+REM [1/14] jenesis-version on fresh directory: exit 1, reports missing build/jenesis
+echo [1/14] jenesis-version on fresh directory
 call "%SDK_HOME%\bin\jenesis-version.bat" "%PROJ%" > "%OUTFILE%" 2>&1
 set "RC=!ERRORLEVEL!"
 if not "!RC!"=="1" goto :fail
@@ -53,8 +53,8 @@ findstr /c:"sdk is at version !VERSION!" "%OUTFILE%" >nul || goto :fail
 findstr /c:"no build/jenesis found" "%OUTFILE%" >nul || goto :fail
 echo   ok
 
-REM [2/13] jenesis-init: populates build\jenesis and writes jenesis.version
-echo [2/13] jenesis-init
+REM [2/14] jenesis-init: populates build\jenesis and writes jenesis.version
+echo [2/14] jenesis-init
 call "%SDK_HOME%\bin\jenesis-init.bat" "%PROJ%" > "%OUTFILE%" 2>&1
 if errorlevel 1 goto :fail
 if not exist "%PROJ%\build\jenesis\" goto :fail
@@ -64,22 +64,22 @@ for /f "usebackq delims=" %%v in ("%PROJ%\build\jenesis\jenesis.version") do if 
 if not "!RECORDED!"=="!VERSION!" goto :fail
 echo   ok
 
-REM [3/13] jenesis-version on initialised project: exit 0, reports matching version
-echo [3/13] jenesis-version on initialised project
+REM [3/14] jenesis-version on initialised project: exit 0, reports matching version
+echo [3/14] jenesis-version on initialised project
 call "%SDK_HOME%\bin\jenesis-version.bat" "%PROJ%" > "%OUTFILE%" 2>&1
 if errorlevel 1 goto :fail
 findstr /c:"build/jenesis is at version !VERSION!" "%OUTFILE%" >nul || goto :fail
 echo   ok
 
-REM [4/13] jenesis-validate: reports zero drift against the bundled sources
-echo [4/13] jenesis-validate
+REM [4/14] jenesis-validate: reports zero drift against the bundled sources
+echo [4/14] jenesis-validate
 call "%SDK_HOME%\bin\jenesis-validate.bat" "%PROJ%" > "%OUTFILE%" 2>&1
 findstr /c:"0 differs, 0 missing, 0 additional" "%OUTFILE%" >nul || goto :fail
 echo   ok
 
-REM [5/13] jenesis: a recorded version the floor covers is refused, never installed and
+REM [5/14] jenesis: a recorded version the floor covers is refused, never installed and
 REM never run - the floor version itself as much as one below it
-echo [5/13] jenesis refuses a version that is no longer considered safe
+echo [5/14] jenesis refuses a version that is no longer considered safe
 if not exist "%PROJ%\sources\" mkdir "%PROJ%\sources"
 (echo module sdktest {})> "%PROJ%\sources\module-info.java"
 set "UNSAFE=%TMPDIR%\unsafe"
@@ -105,9 +105,9 @@ if not "!RC!"=="1" goto :fail
 findstr /c:"is at version 0.0.1" "%OUTFILE%" >nul || goto :fail
 echo   ok
 
-REM [6/13] jenesis-unsafe: the same version, verified and run, because it carries no floor;
+REM [6/14] jenesis-unsafe: the same version, verified and run, because it carries no floor;
 REM `help` is a print-only goal, so it runs offline once a project descriptor exists.
-echo [6/13] jenesis-unsafe help
+echo [6/14] jenesis-unsafe help
 pushd "%PROJ%"
 call "%SDK_HOME%\bin\jenesis-unsafe.bat" help > "%OUTFILE%" 2>&1
 set "RC=!ERRORLEVEL!"
@@ -116,8 +116,8 @@ if not "!RC!"=="0" goto :fail
 findstr /c:"a Java build tool" "%OUTFILE%" >nul || goto :fail
 echo   ok
 
-REM [7/13] jenesis-make: runs the installed version directly, without the version lookup
-echo [7/13] jenesis-make
+REM [7/14] jenesis-make: runs the installed version directly, without the version lookup
+echo [7/14] jenesis-make
 pushd "%PROJ%"
 call "%SDK_HOME%\bin\jenesis-make.bat" help > "%OUTFILE%" 2>&1
 set "RC=!ERRORLEVEL!"
@@ -126,9 +126,9 @@ if not "!RC!"=="0" goto :fail
 findstr /c:"a Java build tool" "%OUTFILE%" >nul || goto :fail
 echo   ok
 
-REM [8/13] jenesis: a recorded version above the floor is resolved, verified and dispatched
+REM [8/14] jenesis: a recorded version above the floor is resolved, verified and dispatched
 REM to - here out of a Scoop installation the launcher finds under USERPROFILE
-echo [8/13] jenesis on a version above the floor
+echo [8/14] jenesis on a version above the floor
 set "SAFE_HOME=%TMPDIR%\home"
 mkdir "%SAFE_HOME%\scoop\apps\jenesis"
 xcopy /s /e /y /i /q "%SDK_HOME%" "%SAFE_HOME%\scoop\apps\jenesis\%SAFE%" >nul
@@ -146,8 +146,8 @@ if not "!RC!"=="0" goto :fail
 findstr /c:"a Java build tool" "%OUTFILE%" >nul || goto :fail
 echo   ok
 
-REM [9/13] jenesis-unsafe: a patched vendored tree is refused, never run and never built from
-echo [9/13] jenesis-unsafe refuses an engine the vendored sources do not match
+REM [9/14] jenesis-unsafe: a patched vendored tree is refused, never run and never built from
+echo [9/14] jenesis-unsafe refuses an engine the vendored sources do not match
 set "PATCHED=%TMPDIR%\patched"
 xcopy /s /e /y /i /q "%PROJ%" "%PATCHED%" >nul
 echo // local patch>> "%PATCHED%\build\jenesis\Platform.java"
@@ -170,9 +170,9 @@ findstr /c:"that command executes unreviewed code" "%OUTFILE%" >nul || goto :fai
 findstr /c:"run builds from sources you" "%OUTFILE%" >nul || goto :fail
 echo   ok
 
-REM [10/13] jenesis: a stamp above the floor naming a version that cannot be installed is
+REM [10/14] jenesis: a stamp above the floor naming a version that cannot be installed is
 REM refused, not built
-echo [10/13] jenesis on an uninstalled stamp
+echo [10/14] jenesis on an uninstalled stamp
 set "UNSTAMPED=%TMPDIR%\unstamped"
 xcopy /s /e /y /i /q "%PROJ%" "%UNSTAMPED%" >nul
 <nul set /p ="99.9.9-ABSENT">"%UNSTAMPED%\build\jenesis\jenesis.version"
@@ -185,9 +185,9 @@ findstr /c:"no installed Jenesis matches" "%OUTFILE%" >nul || goto :fail
 findstr /c:"refusing to run" "%OUTFILE%" >nul || goto :fail
 echo   ok
 
-REM [11/13] jenesis-validate: a class file beside its source is inert and stays unreported,
+REM [11/14] jenesis-validate: a class file beside its source is inert and stays unreported,
 REM one whose source is gone is live code and is named
-echo [11/13] jenesis-validate on locally compiled classes
+echo [11/14] jenesis-validate on locally compiled classes
 set "COMPILED=%TMPDIR%\compiled"
 xcopy /s /e /y /i /q "%PROJ%" "%COMPILED%" >nul
 pushd "%COMPILED%"
@@ -202,9 +202,9 @@ findstr /c:"build/jenesis/BuildExecutorCallback.class additional" "%OUTFILE%" >n
 findstr /c:"build/jenesis/BuildExecutorCallback.java missing" "%OUTFILE%" >nul || goto :fail
 echo   ok
 
-REM [12/13] jenesis-jdk: a toolchain version becomes the Scoop package of its vendor and feature
+REM [12/14] jenesis-jdk: a toolchain version becomes the Scoop package of its vendor and feature
 REM release, and an unknown vendor word or an early-access build is refused
-echo [12/13] jenesis-jdk with Scoop
+echo [12/14] jenesis-jdk with Scoop
 set "FAKE_BIN=%TMPDIR%\fake-bin"
 mkdir "%FAKE_BIN%"
 set "SCOOP_LOG=%TMPDIR%\scoop.log"
@@ -229,9 +229,9 @@ if not "!ERRORLEVEL!"=="2" goto :fail
 set "PATH=%SAVED_PATH%"
 echo   ok
 
-REM [13/13] jenesis-make and jenesis-exec name their own jenesis-jdk as the toolchain installer
+REM [13/14] jenesis-make and jenesis-exec name their own jenesis-jdk as the toolchain installer
 REM when Scoop installed them, and leave a variable the user set alone
-echo [13/13] the toolchain installer of a Scoop install
+echo [13/14] the toolchain installer of a Scoop install
 set "FAKE_JAVA=%TMPDIR%\fake-java"
 mkdir "%FAKE_JAVA%"
 > "%FAKE_JAVA%\java.cmd" echo @echo off
@@ -262,6 +262,34 @@ for %%c in (jenesis-make jenesis-exec) do (
 set "PATH=%SAVED_PATH%"
 set "JAVA_HOME=%SAVED_JAVA_HOME%"
 set "SCOOP=%SAVED_SCOOP%"
+echo   ok
+
+REM [14/14] the release file beside java.exe answers for its version, and java -version only where that
+REM file is missing or names no supported version. The stand-in is a program that reports none.
+echo [14/14] the version of Java
+set "RELEASED=%TMPDIR%\released-java"
+mkdir "%RELEASED%\bin"
+copy /y "%SystemRoot%\System32\hostname.exe" "%RELEASED%\bin\java.exe" >nul
+set "SAVED_JAVA_HOME=%JAVA_HOME%"
+set "JAVA_HOME=%RELEASED%"
+for %%c in (jenesis-make jenesis-exec) do (
+    > "%RELEASED%\release" echo JAVA_VERSION="25.0.1"
+    call "%SDK_HOME%\bin\%%c.bat" > "%OUTFILE%" 2>&1
+    findstr /c:"Java version" "%OUTFILE%" >nul && goto :fail
+    > "%RELEASED%\release" echo JAVA_VERSION="26-ea"
+    call "%SDK_HOME%\bin\%%c.bat" > "%OUTFILE%" 2>&1
+    findstr /c:"Java version" "%OUTFILE%" >nul && goto :fail
+    > "%RELEASED%\release" echo JAVA_VERSION="17.0.1"
+    call "%SDK_HOME%\bin\%%c.bat" > "%OUTFILE%" 2>&1
+    findstr /c:"failed to determine Java version" "%OUTFILE%" >nul || goto :fail
+    > "%RELEASED%\release" echo JAVA_VERSION="unknown"
+    call "%SDK_HOME%\bin\%%c.bat" > "%OUTFILE%" 2>&1
+    findstr /c:"failed to determine Java version" "%OUTFILE%" >nul || goto :fail
+    del /q "%RELEASED%\release"
+    call "%SDK_HOME%\bin\%%c.bat" > "%OUTFILE%" 2>&1
+    findstr /c:"failed to determine Java version" "%OUTFILE%" >nul || goto :fail
+)
+set "JAVA_HOME=%SAVED_JAVA_HOME%"
 echo   ok
 
 rmdir /s /q "%TMPDIR%" >nul 2>&1

@@ -284,7 +284,9 @@ named by its module or its coordinate:
     java build/jenesis/Jpx.java --aot org.junit.platform.console@6.1.3 --version
 
 The cache holds what the first run loaded, so let that run do what the later ones will.
-Another JDK, another `-J` option or an edited source file trains it anew. With
+Another JDK, another `-J` option or an edited source file trains it anew. An
+installed `jpx` also trains a cache for itself in that first run, inside its own
+installation, and uses it with `--aot` only. With
 `--docker`, the program is trained in its container and never outside of it, into a
 cache that only such runs use. `--hash` covers the installed jars and neither the kept
 classes nor the cache.

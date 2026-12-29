@@ -15,6 +15,24 @@ if not defined JAVA (
     set "JAVA=java"
 )
 
+set "JAVA_FILE="
+if "!JAVA!"=="java" (
+    for /f "delims=" %%j in ('where java 2^>nul') do if not defined JAVA_FILE set "JAVA_FILE=%%~fj"
+) else (
+    set "JAVA_FILE=!JAVA!"
+)
+set "JAVA_ROOT="
+for %%j in ("!JAVA_FILE!") do if /i "%%~nxj"=="java.exe" for %%r in ("%%~dpj..") do set "JAVA_ROOT=%%~fr"
+set "JAVA_MAJOR="
+if defined JAVA_ROOT if exist "!JAVA_ROOT!\release" (
+    for /f "usebackq tokens=1,2 delims==" %%k in ("!JAVA_ROOT!\release") do (
+        if "%%k"=="JAVA_VERSION" for /f "tokens=1 delims=.-+_" %%m in ("%%~l") do set "JAVA_MAJOR=%%m"
+    )
+)
+set "JAVA_NUMBER=0"
+if defined JAVA_MAJOR set /a "JAVA_NUMBER=JAVA_MAJOR" >nul 2>&1
+if "!JAVA_NUMBER!"=="!JAVA_MAJOR!" if !JAVA_NUMBER! GEQ 25 goto :supported
+
 set "JAVA_VERSION="
 for /f "usebackq tokens=3" %%v in (`""!JAVA!" -version 2^>^&1 ^| findstr /i version"`) do (
     if not defined JAVA_VERSION set "JAVA_VERSION=%%~v"
@@ -36,6 +54,7 @@ if !JAVA_MAJOR! LSS 25 (
     exit /b 1
 )
 
+:supported
 if defined JENESIS_TOOLCHAIN_INSTALLER goto :launch
 set "SCOOP_APPS=%USERPROFILE%\scoop\apps\jenesis\"
 if defined SCOOP set "SCOOP_APPS=%SCOOP%\apps\jenesis\"
