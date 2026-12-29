@@ -108,53 +108,9 @@ public class ModuleInfoParser {
                 }
                 for (DocTree tag : docComment.getBlockTags()) {
                     if (tag instanceof UnknownBlockTagTree unknown) {
-                        String content = unknown.getContent().stream()
-                                .map(Object::toString)
-                                .collect(Collectors.joining())
-                                .replaceAll("\\s+", " ")
-                                .trim();
+                        String content = content(unknown);
                         switch (unknown.getTagName()) {
-                            case "jenesis.pin" -> {
-                                int split = content.indexOf(' ');
-                                if (split < 1 || split == content.length() - 1) {
-                                    continue;
-                                }
-                                String token = content.substring(0, split);
-                                String version = content.substring(split + 1).trim();
-                                String guard = null;
-                                if (version.endsWith(")")) {
-                                    int bracket = version.lastIndexOf('(');
-                                    if (bracket < 0) {
-                                        throw new IllegalArgumentException("Malformed @jenesis.pin guard '"
-                                                + version
-                                                + "': expected <value> (<token>,<token>...)");
-                                    }
-                                    String guarded = version.substring(0, bracket).trim();
-                                    if (!guarded.isEmpty()) {
-                                        guard = Platform.of(
-                                                version.substring(bracket + 1, version.length() - 1)).canonical();
-                                        version = guarded;
-                                    }
-                                }
-                                if (token.isEmpty() || version.isEmpty()
-                                        || ModuleGraph.isSystemModule(token)) {
-                                    continue;
-                                }
-                                String[] words = version.split(" ");
-                                if (words.length > 2 || (words.length == 2 && words[1].indexOf('/') < 1)) {
-                                    throw new IllegalArgumentException("Malformed @jenesis.pin declaration '"
-                                            + token + " " + version
-                                            + "': expected <token> <version> [<algorithm>/<hash>] [(<platform>)]."
-                                            + " A tag owns every line below it until the next tag, so prose written"
-                                            + " under a pin becomes part of that pin; move it above the tag block");
-                                }
-                                String key = Resolver.pinKey(expand("jenesis.pin", token), version);
-                                if (guard == null) {
-                                    versions.put(key, version);
-                                } else {
-                                    variants.computeIfAbsent(key, _ -> new LinkedHashMap<>()).put(guard, version);
-                                }
-                            }
+                            case "jenesis.pin" -> pin(group, content, versions, variants);
                             case "jenesis.bom" -> {
                                 String guard = null;
                                 if (content.endsWith(")")) {
@@ -574,6 +530,59 @@ public class ModuleInfoParser {
                     bomVariants);
         }
         throw new IllegalArgumentException("Expected module-info.java to contain module information");
+    }
+
+    static String content(UnknownBlockTagTree tag) {
+        return tag.getContent().stream()
+                .map(Object::toString)
+                .collect(Collectors.joining())
+                .replaceAll("\\s+", " ")
+                .trim();
+    }
+
+    static void pin(String group,
+                    String content,
+                    SequencedMap<String, String> versions,
+                    SequencedMap<String, SequencedMap<String, String>> variants) {
+        int split = content.indexOf(' ');
+        if (split < 1 || split == content.length() - 1) {
+            return;
+        }
+        String token = content.substring(0, split);
+        String version = content.substring(split + 1).trim();
+        String guard = null;
+        if (version.endsWith(")")) {
+            int bracket = version.lastIndexOf('(');
+            if (bracket < 0) {
+                throw new IllegalArgumentException("Malformed @jenesis.pin guard '"
+                        + version
+                        + "': expected <value> (<token>,<token>...)");
+            }
+            String guarded = version.substring(0, bracket).trim();
+            if (!guarded.isEmpty()) {
+                guard = Platform.of(
+                        version.substring(bracket + 1, version.length() - 1)).canonical();
+                version = guarded;
+            }
+        }
+        if (token.isEmpty() || version.isEmpty()
+                || ModuleGraph.isSystemModule(token)) {
+            return;
+        }
+        String[] words = version.split(" ");
+        if (words.length > 2 || (words.length == 2 && words[1].indexOf('/') < 1)) {
+            throw new IllegalArgumentException("Malformed @jenesis.pin declaration '"
+                    + token + " " + version
+                    + "': expected <token> <version> [<algorithm>/<hash>] [(<platform>)]."
+                    + " A tag owns every line below it until the next tag, so prose written"
+                    + " under a pin becomes part of that pin; move it above the tag block");
+        }
+        String key = Resolver.pinKey(expand(group, "jenesis.pin", token), version);
+        if (guard == null) {
+            versions.put(key, version);
+        } else {
+            variants.computeIfAbsent(key, _ -> new LinkedHashMap<>()).put(guard, version);
+        }
     }
 
     private static String text(List<? extends DocTree> trees) {

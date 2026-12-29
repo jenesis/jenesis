@@ -131,7 +131,7 @@ Quick index
 | 79 | [`module-convention`](demo-79-module-convention/README.md)        | Resolve your own modules from your own Maven repository                      | `java build/Demo.java`            |
 | 80 | [`discovery-module`](demo-80-discovery-module/README.md)          | Resolve a module by what its domain says it is published as                  | `java build/jenesis/Execute.java` |
 | 81 | [`discovery-maven`](demo-81-discovery-maven/README.md)            | The same for a Maven dependency, from a release or a Maven repository        | `java build/jenesis/Execute.java` |
-| 82 | [`jpx`](demo-82-jpx/README.md)                                    | Run a released program without building anything                             | `java build/Demo.java`            |
+| 82 | [`jpx`](demo-82-jpx/README.md)                                    | Run a released program, or a single source file, without building anything   | `java build/Demo.java`            |
 | 83 | [`tools-api`](demo-83-tools-api/README.md)                        | Run a build, or a published program, inside another program's JVM            | `java build/Demo.java`            |
 | 84 | [`jbang`](demo-84-jbang/README.md)                                | A build written as a JBang script, on the engine of its checkout             | `jbang build/Demo.java`           |
 
@@ -1320,6 +1320,15 @@ be pointed at a mirror with `JENESIS_REPOSITORY_URI` and `MAVEN_REPOSITORY_URI`.
 
 The demo runs those same commands from `java build/Demo.java`, with the
 installation directed at its own `target/` so your home directory is left alone.
+
+`jpx` also runs a source file, resolving every module that it, or a source file it
+refers to, names in an `import module` declaration, which is all it takes to use a
+library in a lesson, an exercise or a script:
+
+    jpx Students.java ada alan
+
+A `@jenesis.pin` line in the documentation comment of its `main` method fixes a
+version, as it does in a `module-info.java`.
 
 ## 65. Running a build from another program - [`tools-api`](demo-83-tools-api/README.md)
 

@@ -157,6 +157,13 @@ installs nothing itself. The installer falls back to `JENESIS_TOOLCHAIN_INSTALLE
 `jenesis-exec` set to their own `jenesis-jdk` where SDKMAN, mise or Scoop installed them (`jpx` to `jpx-jdk`, a
 byte-identical copy the SDK tests hold to it).
 
+**`jpx` runs a source file as `java` does.** A target ending in `.java` is read by `SourceInfoParser`, which
+has javac attribute the file over its source root to learn which sibling files it refers to, and collects the
+`import module` declarations of them all. `@jenesis.pin` lines stand on the `main` method that is run alone, and
+`ModuleInfoParser.pin` reads them as those of a `module-info.java`; `Jpx.install(SourceInfo)` resolves the modules the JDK lacks into one installation per set of imports and
+pins, and the launcher compiles the file in memory into the unnamed module, which is why every resolved module is a root.
+A tag that `jpx` would not honour is refused, and a program needing one is a project.
+
 **A new property is added in three places**: the constructor that reads it, the catalogue behind the `configuration`
 selector in `Project.java` (`<key>|<default>|<description>`), and the reference table of the user documentation, in
 the same commit as a rename or removal. A property the code reads and the catalogue lacks, or a default that drifted,

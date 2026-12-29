@@ -13,7 +13,7 @@ builds unless you ask for it. Everything the JDK provides is built in; a tool th
 such as a linter, a code generator or another language's compiler, is an official plugin that only a project using
 it fetches. Modules declared with `module-info.java` drive the build, every step is content-hashed so unchanged work is reused, and every dependency can be pinned by version
 *and* by the checksum of the artifact. It needs a JDK 25 or newer, and nothing else. This repository also holds **jpx**, which runs an already-published module
-or Maven artifact with one command - `npx` for Java.
+or Maven artifact with one command - `npx` for Java - or a single source file over the modules it imports.
 
 📖 **The user documentation lives at [jenesis.build](https://jenesis.build).** Everything about using the
 tool - layouts, dependencies, pinning, packaging, publishing, and the jpx command - is there. What follows is
@@ -76,6 +76,7 @@ Then, from the project root:
 ```bash
 java build/jenesis/Make.java                        # build
 java build/jenesis/Jpx.java org.junit.platform.console --version   # run a published module
+java build/jenesis/Jpx.java Hello.java               # run a source file, resolving each `import module`
 ```
 
 See [jenesis.build/tool/getting-started](https://jenesis.build/tool/getting-started/) for the details.
