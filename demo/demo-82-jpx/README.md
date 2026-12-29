@@ -14,8 +14,8 @@ do, then prints the two commands the run stands for rather than starting it.
 
 This is the only demo with nothing of its own to build. There is no `pom.xml`,
 no `module-info.java` and no `sources/` folder: everything it runs was released by
-somebody else, save for `Students.java`, a single source file that `jpx` runs over
-the modules it imports.
+somebody else, save for `Students.java` and the `Names.java` it uses, two source files
+that `jpx` runs over the modules they import.
 
 Build and run it
 ----------------
@@ -182,59 +182,80 @@ A target that ends in `.java` is a source file rather than a published module.
 `Students.java` is a complete program of this kind - a compact source file, with
 no class, no project and no build around it:
 
-    /**
-     * Prints each named student as JSON.
-     *
-     * @jenesis.pin tools.jackson.databind 3.1.2
-     */
     import module tools.jackson.databind;
 
     record Student(String name, int grade) {
     }
 
+    /**
+     * Prints each named student as JSON.
+     *
+     * @jenesis.pin tools.jackson.databind 3.1.2
+     * @jenesis.pin org.apache.commons.lang3 3.20.0
+     */
     void main(String... names) {
         ObjectMapper mapper = new ObjectMapper();
         for (String name : names) {
-            IO.println(mapper.writeValueAsString(new Student(name, 1)));
+            IO.println(mapper.writeValueAsString(new Student(Names.display(name), 1)));
         }
     }
 
-    java build/jenesis/Jpx.java Students.java Ada Alan
+It refers to a class in `Names.java`, which lies beside it and uses a library of its
+own:
+
+    import module org.apache.commons.lang3;
+
+    class Names {
+
+        static String display(String name) {
+            return StringUtils.capitalize(name);
+        }
+    }
+
+Only the program is named to run both:
+
+    java build/jenesis/Jpx.java Students.java ada alan
 
     {"name":"Ada","grade":1}
     {"name":"Alan","grade":1}
 
-The `import module` declaration is all that names the dependency. `jpx` reads the
-declarations of the file, resolves every module the JDK does not hold itself the
-way it resolves a module name on its command line - so with everything that module
-requires in turn - and starts `java Students.java` with the result on the module
-path. The compiling is left to `java`, which keeps the class files in memory, so an
-error in the source reads as it always does and nothing is written beside the file.
-A class with a `main` method runs the same way.
+The `import module` declarations are all that names the dependencies. `jpx` reads
+those of the named file and of every source file it refers to, directly or through
+another, resolves each module the JDK does not hold itself the way it resolves a
+module name on its command line - so with everything that module requires in turn -
+and starts `java Students.java` with the result on the module path. The compiling is
+left to `java`, which keeps the class files in memory, so an error in the source reads
+as it always does and nothing is written beside the file. A class with a `main` method
+runs the same way.
 
-An `import` of a single class or package names no module, and is not resolved: a
-file states what it depends on by `import module` alone. Other source files beside
-the named one are compiled when it uses them, but only the declarations of the
-named one are read, so a module that a second file needs is imported by the first.
+A source file that the program does not refer to is not read, so a folder can hold many
+programs without one resolving what another imports. Nor is an `import` of a single
+class or package, which names no module: a program states what it depends on by `import
+module` alone. A class that is only ever looked up by name, through reflection, is not
+found either, and its module is imported by the file that looks it up.
 
-Leave the documentation comment away and the file still runs, on the latest release
-of the module. What was resolved first is kept, for every file that imports the same
-modules, until a pin asks for another version. The pin is the line a
-`module-info.java` would carry: a module, its version and, where wanted, the checksum
-of its jar as `SHA-256/<hash>`. It belongs above the first import; a pin further down
-is refused, and so is any other `@jenesis` tag, as a program that needs one has
-outgrown a single file and is better declared as a module of a project.
+Leave the pins away and the program still runs, on the latest release of each module.
+What was resolved first is kept, for every program that imports the same modules, until
+a pin asks for another version. A pin is the line a `module-info.java` would carry: a
+module, its version and, where wanted, the checksum of its jar as `SHA-256/<hash>`. All
+of them belong to the documentation comment of the `main` method that is run, those of
+a module that only `Names.java` imports included, so that one place states what the
+program runs on. A pin anywhere else is refused, and so is any other `@jenesis` tag, as
+a program that needs one has outgrown a source file and is better declared as a module
+of a project. The one exception is the `main` method of a file that is referred to: its
+pins count when that file is run, and not here.
 
-`--pin` and `--hash` work as they do for a module. As a source file is its own
-record of versions, `--pin` refuses one that leaves a module unpinned and prints the
-lines to add:
+`--pin` and `--hash` work as they do for a module. As a program is its own record of
+versions, `--pin` refuses one that leaves a module unpinned and prints the lines to
+add:
 
     Students.java imports modules without a version, so that no command repeats
-    this run - pin what they resolved to in a documentation comment above its
-    first import:
+    this run - pin what they resolved to in the documentation comment of its main
+    method:
 
     /**
      * @jenesis.pin tools.jackson.databind 3.3.1
+     * @jenesis.pin org.apache.commons.lang3 3.22.0
      */
 
 `--modular`, `--docker`, `--java` and `-J` apply unchanged.

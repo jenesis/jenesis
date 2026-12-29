@@ -46,17 +46,16 @@ public class SourceInfoParserTest {
     }
 
     @Test
-    public void reads_the_pins_above_the_first_import() throws IOException {
+    public void reads_the_pins_of_the_main_method() throws IOException {
         SourceInfo info = identify("""
+                import module foo.bar;
+
                 /**
                  * Greets.
                  *
                  * @jenesis.pin foo.bar 1.2.3
                  * @jenesis.pin org.example/qux 4.5.6 SHA-256/cafebabe
                  */
-                import module foo.bar;
-
-                /** Greets. */
                 void main() {}
                 """);
 
@@ -68,12 +67,14 @@ public class SourceInfoParserTest {
     @Test
     public void reads_the_pins_of_a_markdown_comment() throws IOException {
         SourceInfo info = identify("""
-                /// Greets.
-                ///
-                /// @jenesis.pin foo.bar 1.2.3
                 import module foo.bar;
 
-                void main() {}
+                class Sample {
+                    /// Greets.
+                    ///
+                    /// @jenesis.pin foo.bar 1.2.3
+                    static void main(String[] args) {}
+                }
                 """);
 
         assertThat(info.versions()).containsExactly(Map.entry("module/foo.bar", "1.2.3"));
@@ -82,12 +83,12 @@ public class SourceInfoParserTest {
     @Test
     public void selects_the_pin_guarded_for_the_platform() throws IOException {
         String source = """
+                import module foo.bar;
+
                 /**
                  * @jenesis.pin foo.bar 1.0
                  * @jenesis.pin foo.bar :natives:1.0 (linux)
                  */
-                import module foo.bar;
-
                 void main() {}
                 """;
 
@@ -109,11 +110,11 @@ public class SourceInfoParserTest {
     @Test
     public void refuses_a_tag_it_would_not_honor() {
         assertThatThrownBy(() -> identify("""
+                import module foo.bar;
+
                 /**
                  * @jenesis.alias foo.bar org.example/bar
                  */
-                import module foo.bar;
-
                 void main() {}
                 """))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -122,30 +123,95 @@ public class SourceInfoParserTest {
     }
 
     @Test
-    public void refuses_a_pin_that_no_import_follows() {
-        for (String declaration : List.of("void main() {}", "class Sample { void main() {} }")) {
-            assertThatThrownBy(() -> identify("""
-                    import module foo.bar;
-
-                    /**
-                     * @jenesis.pin foo.bar 1.2.3
-                     */
-                    """ + declaration))
-                    .as("a pin on " + declaration + " would be passed over in silence")
+    public void refuses_a_pin_outside_of_the_main_method() {
+        String pin = "/** @jenesis.pin foo.bar 1.2.3 */\n", load = "import module foo.bar;\n";
+        for (String source : List.of(pin + load + "void main() {}",
+                load + pin + "class Sample { void main() {} }",
+                load + pin + "void other() {}\nvoid main() {}")) {
+            assertThatThrownBy(() -> identify(source))
+                    .as("a pin would be passed over in silence in " + source)
                     .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("Misplaced @jenesis.pin")
-                    .hasMessageContaining("above its first import");
+                    .hasMessageContaining("Misplaced @jenesis.pin in Sample.java")
+                    .hasMessageContaining("the main method that is run");
         }
+    }
+
+    @Test
+    public void reads_the_modules_of_every_file_it_refers_to() throws IOException {
+        Files.writeString(folder.resolve("Direct.java"), """
+                import module foo.direct;
+                class Direct extends Unresolved { static Indirect next() { return new Indirect(); } }
+                """);
+        Files.writeString(folder.resolve("Indirect.java"), "import module foo.indirect; class Indirect {}");
+        Files.writeString(folder.resolve("Unrelated.java"), """
+                /** @jenesis.pin foo.unrelated 1.0 */
+                import module foo.unrelated;
+                class Unrelated {}
+                """);
+
+        SourceInfo info = identify("""
+                import module foo.bar;
+
+                void main() { Unresolved.each(value -> Direct.next()); }
+                """);
+
+        assertThat(info.imports())
+                .as("no module is resolved yet, so a reference is followed from within what does not compile")
+                .containsExactly("foo.bar", "foo.direct", "foo.indirect");
+    }
+
+    @Test
+    public void follows_references_from_the_root_of_a_package() throws IOException {
+        Path sample = Files.createDirectories(folder.resolve("sample")), util = Files.createDirectories(sample.resolve("util"));
+        Files.writeString(util.resolve("Tool.java"), """
+                package sample.util;
+                import module foo.tool;
+                public class Tool { public static void run() {} }
+                """);
+        Path main = Files.writeString(sample.resolve("Main.java"), """
+                package sample;
+                import sample.util.Tool;
+                class Main { static void main(String[] args) { Tool.run(); } }
+                """);
+
+        SourceInfo info = new SourceInfoParser(new Platform()).identify(main);
+
+        assertThat(info.root()).isEqualTo(folder.toAbsolutePath().normalize());
+        assertThat(info.imports()).containsExactly("foo.tool");
+    }
+
+    @Test
+    public void reads_no_pin_from_a_file_it_refers_to() throws IOException {
+        String source = "void main() { new Other(); }";
+        Path other = folder.resolve("Other.java");
+        Files.writeString(other, """
+                import module foo.other;
+                class Other {
+                    /** @jenesis.pin foo.other 1.0 */
+                    static void main(String[] args) {}
+                }
+                """);
+
+        SourceInfo info = identify(source);
+        assertThat(info.imports()).containsExactly("foo.other");
+        assertThat(info.versions())
+                .as("the pins of another program count where that program is run")
+                .isEmpty();
+
+        Files.writeString(other, "import module foo.other; /** @jenesis.pin foo.other 1.0 */ class Other {}");
+        assertThatThrownBy(() -> identify(source))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Misplaced @jenesis.pin in Other.java");
     }
 
     @Test
     public void refuses_a_pin_of_another_group() {
         assertThatThrownBy(() -> identify("""
+                import module foo.bar;
+
                 /**
                  * @jenesis.pin plugin.foo/module/foo.bar 1.2.3
                  */
-                import module foo.bar;
-
                 void main() {}
                 """))
                 .isInstanceOf(IllegalArgumentException.class)

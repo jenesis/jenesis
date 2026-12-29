@@ -1321,14 +1321,14 @@ be pointed at a mirror with `JENESIS_REPOSITORY_URI` and `MAVEN_REPOSITORY_URI`.
 The demo runs those same commands from `java build/Demo.java`, with the
 installation directed at its own `target/` so your home directory is left alone.
 
-`jpx` also runs a single source file, resolving every module it names in an
-`import module` declaration, which is all it takes to use a library in a lesson, an
-exercise or a script:
+`jpx` also runs a source file, resolving every module that it, or a source file it
+refers to, names in an `import module` declaration, which is all it takes to use a
+library in a lesson, an exercise or a script:
 
-    jpx Students.java Ada Alan
+    jpx Students.java ada alan
 
-A `@jenesis.pin` line above the first import fixes a version, as it does in a
-`module-info.java`.
+A `@jenesis.pin` line in the documentation comment of its `main` method fixes a
+version, as it does in a `module-info.java`.
 
 ## 65. Running a build from another program - [`tools-api`](demo-83-tools-api/README.md)
 
