@@ -30,15 +30,11 @@ while [ -L "$JAVA_FILE" ]; do
 done
 JAVA_ROOT="$(cd "$(dirname "$JAVA_FILE")/.." && pwd -P)"
 JAVA_MAJOR=""
-JAVA_RUNTIME=""
 if [ -r "$JAVA_ROOT/release" ]; then
     VERSION_PATTERN='^JAVA_VERSION="([1-9][0-9]{0,3})[^0-9]'
-    RUNTIME_PATTERN='^JAVA_RUNTIME_VERSION="([0-9A-Za-z.+_-]+)"'
     while IFS= read -r LINE || [ -n "$LINE" ]; do
         if [[ "$LINE" =~ $VERSION_PATTERN ]]; then
             JAVA_MAJOR="${BASH_REMATCH[1]}"
-        elif [[ "$LINE" =~ $RUNTIME_PATTERN ]]; then
-            JAVA_RUNTIME="${BASH_REMATCH[1]}"
         fi
     done < "$JAVA_ROOT/release"
 fi
@@ -67,24 +63,4 @@ for TOOL_HOME in "${SDKMAN_DIR:-$HOME/.sdkman}/candidates/jpx" \
     esac
 done
 
-CACHE_OPTIONS=()
-AOT=""
-for ARGUMENT in "$@"; do
-    case "$ARGUMENT" in
-        --aot) AOT=true ;;
-        --*|-J*) ;;
-        *) break ;;
-    esac
-done
-case "${JAVA_OPTS:-} ${JAVA_TOOL_OPTIONS:-} ${JDK_JAVA_OPTIONS:-} ${_JAVA_OPTIONS:-}" in
-    *-XX:AOT*|*-XX:SharedArchiveFile*|*-Xshare*) AOT="" ;;
-esac
-if [ -n "$AOT" ] && [ -n "$JAVA_RUNTIME" ]; then
-    CACHE="$JPX_HOME/aot/${JAVA_ROOT//[^A-Za-z0-9._-]/-}/$JAVA_RUNTIME.aot"
-    CACHE_OPTIONS=("-Djenesis.jpx.cache=$CACHE")
-    if [ -f "$CACHE" ]; then
-        CACHE_OPTIONS+=("-XX:AOTCache=$CACHE" -Xlog:aot=off -Xlog:cds=off)
-    fi
-fi
-
-exec "$JAVA" ${CACHE_OPTIONS[@]+"${CACHE_OPTIONS[@]}"} ${JAVA_OPTS:-} -p "$JPX_HOME/lib" -m build.jenesis/build.jenesis.Jpx "$@"
+exec "$JAVA" ${JAVA_OPTS:-} -p "$JPX_HOME/lib" -m build.jenesis/build.jenesis.Jpx "$@"
