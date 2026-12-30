@@ -33,41 +33,41 @@ set "TMPDIR=%TEMP%\jpx-tests-%RANDOM%-%RANDOM%"
 mkdir "%TMPDIR%" || exit /b 1
 set "OUTFILE=%TMPDIR%\out.txt"
 
-REM [1/8] --help prints the usage and exits 0
-echo [1/8] jpx --help
+REM [1/9] --help prints the usage and exits 0
+echo [1/9] jpx --help
 call "%SDK_HOME%\bin\jpx.bat" --help > "%OUTFILE%" 2>&1
 if errorlevel 1 goto :fail
 findstr /c:"Usage: jpx" "%OUTFILE%" >nul || goto :fail
 echo   ok
 
-REM [2/8] no target prints the usage and exits 64
-echo [2/8] jpx without a target
+REM [2/9] no target prints the usage and exits 64
+echo [2/9] jpx without a target
 call "%SDK_HOME%\bin\jpx.bat" > "%OUTFILE%" 2>&1
 set "RC=!ERRORLEVEL!"
 if not "!RC!"=="64" goto :fail
 findstr /c:"Usage: jpx" "%OUTFILE%" >nul || goto :fail
 echo   ok
 
-REM [3/8] an unknown option prints the usage and exits 64
-echo [3/8] jpx with an unknown option
+REM [3/9] an unknown option prints the usage and exits 64
+echo [3/9] jpx with an unknown option
 call "%SDK_HOME%\bin\jpx.bat" --unknown target > "%OUTFILE%" 2>&1
 set "RC=!ERRORLEVEL!"
 if not "!RC!"=="64" goto :fail
 findstr /c:"Unknown option: --unknown" "%OUTFILE%" >nul || goto :fail
 echo   ok
 
-REM [4/8] a malformed --hash is rejected before any resolution work
-echo [4/8] jpx with a malformed --hash
+REM [4/9] a malformed --hash is rejected before any resolution work
+echo [4/9] jpx with a malformed --hash
 call "%SDK_HOME%\bin\jpx.bat" --hash=xyz target > "%OUTFILE%" 2>&1
 set "RC=!ERRORLEVEL!"
 if "!RC!"=="0" goto :fail
 findstr /c:"at least 32 hex characters" "%OUTFILE%" >nul || goto :fail
 echo   ok
 
-REM [5/8] install and launch a sample tool from a file-backed Maven repository;
+REM [5/9] install and launch a sample tool from a file-backed Maven repository;
 REM the redirected home deliberately has no .m2 repository, so the installation
 REM must succeed without a local Maven cache to materialize into.
-echo [5/8] jpx install and launch
+echo [5/9] jpx install and launch
 mkdir "%TMPDIR%\src\exampletool"
 mkdir "%TMPDIR%\classes"
 mkdir "%TMPDIR%\home"
@@ -104,8 +104,8 @@ if not exist "%DESCRIPTOR%" goto :fail
 findstr /c:"classpath=org.example~tool~1.0.jar" "%DESCRIPTOR%" >nul || goto :fail
 echo   ok
 
-REM [6/8] --hash verifies the recorded checksum prefix and rejects a mismatch
-echo [6/8] jpx --hash verification
+REM [6/9] --hash verifies the recorded checksum prefix and rejects a mismatch
+echo [6/9] jpx --hash verification
 set "CHECKSUM="
 for /f "usebackq tokens=1* delims=/" %%a in (`findstr /b /c:"checksum=SHA-256/" "%DESCRIPTOR%"`) do (
     if not defined CHECKSUM set "CHECKSUM=%%b"
@@ -120,9 +120,9 @@ if "!RC!"=="0" goto :fail
 findstr /c:"Checksum mismatch" "%OUTFILE%" >nul || goto :fail
 echo   ok
 
-REM [7/8] --pin prints the reproducible command instead of running the tool, filling
+REM [7/9] --pin prints the reproducible command instead of running the tool, filling
 REM in the version the target left out and the digest of what was installed
-echo [7/8] jpx --pin
+echo [7/9] jpx --pin
 del /q "%TMPDIR%\marker.txt" >nul 2>&1
 call "%SDK_HOME%\bin\jpx.bat" --pin org.example:tool "%TMPDIR%\marker.txt" > "%OUTFILE%" 2>&1
 set "RC=!ERRORLEVEL!"
@@ -132,9 +132,9 @@ findstr /c:"exampletool.Main" "%OUTFILE%" >nul || goto :fail
 if exist "%TMPDIR%\marker.txt" goto :fail
 echo   ok
 
-REM [8/8] jpx-jdk is the SDK's jenesis-jdk under the jpx name, and jpx names it as the toolchain
+REM [8/9] jpx-jdk is the SDK's jenesis-jdk under the jpx name, and jpx names it as the toolchain
 REM installer for its one run when Scoop installed it, leaving a variable the user set alone
-echo [8/8] jpx-jdk and the toolchain installer of a Scoop install
+echo [8/9] jpx-jdk and the toolchain installer of a Scoop install
 if exist "%SDK_HOME%\..\jenesis\bin\jenesis-jdk.bat" (
     fc /b "%SDK_HOME%\bin\jpx-jdk.bat" "%SDK_HOME%\..\jenesis\bin\jenesis-jdk.bat" >nul || goto :fail
 )
@@ -169,6 +169,32 @@ findstr /x /c:"installer=" "%OUTFILE%" >nul || goto :fail
 set "PATH=%SAVED_PATH%"
 set "JAVA_HOME=%SAVED_JAVA_HOME%"
 set "SCOOP=%SAVED_SCOOP%"
+echo   ok
+
+REM [9/9] the release file beside java.exe answers for its version, and java -version only where that
+REM file is missing or names no supported version. The stand-in is a program that reports none.
+echo [9/9] the version of Java
+set "RELEASED=%TMPDIR%\released-java"
+mkdir "%RELEASED%\bin"
+copy /y "%SystemRoot%\System32\hostname.exe" "%RELEASED%\bin\java.exe" >nul
+set "SAVED_JAVA_HOME=%JAVA_HOME%"
+set "JAVA_HOME=%RELEASED%"
+> "%RELEASED%\release" echo JAVA_VERSION="25.0.1"
+call "%SDK_HOME%\bin\jpx.bat" > "%OUTFILE%" 2>&1
+findstr /c:"Java version" "%OUTFILE%" >nul && goto :fail
+> "%RELEASED%\release" echo JAVA_VERSION="26-ea"
+call "%SDK_HOME%\bin\jpx.bat" > "%OUTFILE%" 2>&1
+findstr /c:"Java version" "%OUTFILE%" >nul && goto :fail
+> "%RELEASED%\release" echo JAVA_VERSION="17.0.1"
+call "%SDK_HOME%\bin\jpx.bat" > "%OUTFILE%" 2>&1
+findstr /c:"failed to determine Java version" "%OUTFILE%" >nul || goto :fail
+> "%RELEASED%\release" echo JAVA_VERSION="unknown"
+call "%SDK_HOME%\bin\jpx.bat" > "%OUTFILE%" 2>&1
+findstr /c:"failed to determine Java version" "%OUTFILE%" >nul || goto :fail
+del /q "%RELEASED%\release"
+call "%SDK_HOME%\bin\jpx.bat" > "%OUTFILE%" 2>&1
+findstr /c:"failed to determine Java version" "%OUTFILE%" >nul || goto :fail
+set "JAVA_HOME=%SAVED_JAVA_HOME%"
 echo   ok
 
 rmdir /s /q "%TMPDIR%" >nul 2>&1
