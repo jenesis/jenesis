@@ -172,12 +172,8 @@ records the first run and creates the cache in a second process, so that the JVM
 program's output, and a recording that an interrupted run left is completed by the next. One run trains at a time, and
 any other runs without a cache meanwhile. A program run in a container is never trained outside of it.
 
-Under `--aot`, and only then, an installed `jpx` starts from a cache of its own as well. Its start script names the
-file, `aot/<JDK>/<runtime version>.aot` inside the installation, as `jenesis.jpx.cache`, and `Jpx` creates it after
-the program's run from a program that it writes itself, and again once the installation is moved or its jar replaced.
-It lies beside the jar it is made of rather than in `~/.jenesis`, since it holds the code that checks `--hash`. The
-start scripts of `jpx`, `jenesis-make` and `jenesis-exec` read the version of Java in its `release` file and run `java
--version` only where that file does not name a supported one.
+The start scripts of `jpx`, `jenesis-make` and `jenesis-exec` read the version of Java in its `release` file and run
+`java -version` only where that file does not name a supported one.
 
 **A new property is added in three places**: the constructor that reads it, the catalogue behind the `configuration`
 selector in `Project.java` (`<key>|<default>|<description>`), and the reference table of the user documentation, in

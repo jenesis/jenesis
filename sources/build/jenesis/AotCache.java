@@ -9,46 +9,6 @@ record AotCache(Path folder, String state, Path java, DockerizedJava docker, Con
     private static final Pattern OBSERVING = Pattern.compile(
             "-Xlog.*|-Xrun.*|-agentlib:.*|-agentpath:.*|-javaagent:.*|-XX:StartFlightRecording.*");
 
-    void train(String identity, List<String> arguments) throws IOException, InterruptedException {
-        Path cache = folder.resolve(state + ".aot"), existing = folder;
-        while (!Files.isDirectory(existing)) {
-            existing = existing.getParent();
-        }
-        if (trained(cache, identity) || !Files.isWritable(existing)) {
-            return;
-        }
-        Files.createDirectories(folder);
-        try (FileChannel channel = FileChannel.open(folder.resolveSibling(folder.getFileName() + ".lock"),
-                StandardOpenOption.CREATE,
-                StandardOpenOption.WRITE); FileLock lock = locked(channel)) {
-            if (lock == null || trained(cache, identity)) {
-                return;
-            }
-            Path recording = folder.resolve(state + "-" + UUID.randomUUID() + ".conf");
-            StringBuilder output = new StringBuilder();
-            for (List<String> options : List.of(List.<String>of(), recording(recording))) {
-                Process process = ProcessHandler.OfProcess.start(new ProcessBuilder(Stream.of(
-                        Stream.of(java.toString()),
-                        options.stream(),
-                        arguments.stream()).flatMap(Function.identity()).toList()).redirectErrorStream(true));
-                process.getOutputStream().close();
-                output.append(new String(process.getInputStream().readAllBytes(), Charset.defaultCharset()));
-                process.waitFor();
-            }
-            String failure = Files.isRegularFile(recording) ? create(recording, cache, arguments) : output.toString().strip();
-            if (failure == null) {
-                Files.writeString(folder.resolve(state + ".identity"), identity);
-            } else {
-                err.accept("jpx: no AOT cache was created for jpx itself: " + failure);
-            }
-        }
-    }
-
-    private boolean trained(Path cache, String identity) throws IOException {
-        Path recorded = folder.resolve(state + ".identity");
-        return Files.isRegularFile(cache) && Files.isRegularFile(recorded) && Files.readString(recorded).equals(identity);
-    }
-
     int launch(List<String> arguments) throws IOException, InterruptedException {
         Files.createDirectories(folder);
         Path cache = folder.resolve(state + ".aot");
@@ -66,7 +26,14 @@ record AotCache(Path folder, String state, Path java, DockerizedJava docker, Con
                 }
                 if (!Files.isRegularFile(cache)) {
                     Path recording = folder.resolve(state + "-" + UUID.randomUUID() + ".conf");
-                    int code = run(false, recording(recording), arguments);
+                    int code = run(false,
+                            List.of("-Xlog:aot=off",
+                                    "-Xlog:cds=off",
+                                    "-XX:+UnlockDiagnosticVMOptions",
+                                    "-XX:-DisplayVMOutput",
+                                    "-XX:AOTMode=record",
+                                    "-XX:AOTConfiguration=" + recording),
+                            arguments);
                     String output = Files.isRegularFile(recording)
                             ? create(recording, cache, arguments)
                             : "the JVM recorded nothing";
@@ -78,15 +45,6 @@ record AotCache(Path folder, String state, Path java, DockerizedJava docker, Con
             }
         }
         return run(true, List.of("-Xlog:aot=off", "-Xlog:cds=off", "-XX:AOTCache=" + cache), arguments);
-    }
-
-    private static List<String> recording(Path recording) {
-        return List.of("-Xlog:aot=off",
-                "-Xlog:cds=off",
-                "-XX:+UnlockDiagnosticVMOptions",
-                "-XX:-DisplayVMOutput",
-                "-XX:AOTMode=record",
-                "-XX:AOTConfiguration=" + recording);
     }
 
     private static FileLock locked(FileChannel channel) throws IOException {
