@@ -20,15 +20,35 @@ else
     exit 1
 fi
 
-if ! JAVA_VERSION_OUTPUT="$("$JAVA" -version 2>&1)"; then
-    echo "jpx: failed to invoke '$JAVA -version'" >&2
-    exit 1
+JAVA_FILE="$(command -v "$JAVA")"
+while [ -L "$JAVA_FILE" ]; do
+    LINK="$(readlink "$JAVA_FILE")"
+    case "$LINK" in
+        /*) JAVA_FILE="$LINK" ;;
+        *) JAVA_FILE="$(dirname "$JAVA_FILE")/$LINK" ;;
+    esac
+done
+JAVA_ROOT="$(cd "$(dirname "$JAVA_FILE")/.." && pwd -P)"
+JAVA_MAJOR=""
+if [ -r "$JAVA_ROOT/release" ]; then
+    VERSION_PATTERN='^JAVA_VERSION="([1-9][0-9]{0,3})[^0-9]'
+    while IFS= read -r LINE || [ -n "$LINE" ]; do
+        if [[ "$LINE" =~ $VERSION_PATTERN ]]; then
+            JAVA_MAJOR="${BASH_REMATCH[1]}"
+        fi
+    done < "$JAVA_ROOT/release"
 fi
-JAVA_MAJOR="$(printf '%s\n' "$JAVA_VERSION_OUTPUT" | awk -F'"' '/version/ {split($2, parts, /[._-]/); print parts[1]+0; exit}')"
-if [ "${JAVA_MAJOR:-0}" -lt 25 ] 2>/dev/null; then
-    JAVA_REPORTED="$(printf '%s\n' "$JAVA_VERSION_OUTPUT" | awk -F'"' '/version/ {print $2; exit}')"
-    echo "jpx: Java 25 or newer required, but '$JAVA' reports version '${JAVA_REPORTED:-unknown}'" >&2
-    exit 1
+if [ "${JAVA_MAJOR:-0}" -lt 25 ]; then
+    if ! JAVA_VERSION_OUTPUT="$("$JAVA" -version 2>&1)"; then
+        echo "jpx: failed to invoke '$JAVA -version'" >&2
+        exit 1
+    fi
+    JAVA_MAJOR="$(printf '%s\n' "$JAVA_VERSION_OUTPUT" | awk -F'"' '/version/ {split($2, parts, /[._-]/); print parts[1]+0; exit}')"
+    if [ "${JAVA_MAJOR:-0}" -lt 25 ] 2>/dev/null; then
+        JAVA_REPORTED="$(printf '%s\n' "$JAVA_VERSION_OUTPUT" | awk -F'"' '/version/ {print $2; exit}')"
+        echo "jpx: Java 25 or newer required, but '$JAVA' reports version '${JAVA_REPORTED:-unknown}'" >&2
+        exit 1
+    fi
 fi
 
 for TOOL_HOME in "${SDKMAN_DIR:-$HOME/.sdkman}/candidates/jpx" \

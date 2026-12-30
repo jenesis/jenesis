@@ -243,11 +243,12 @@ public class SourceInfoParserTest {
 
     @Test
     public void names_the_files_it_read_and_the_folders_that_could_hold_another() throws IOException {
-        Path root = folder.toAbsolutePath().normalize();
-        Files.writeString(folder.resolve("Unrelated.java"), "class Unrelated {}");
-        Files.writeString(folder.resolve("Other.java"), "class Other {}");
+        Path root = folder.toRealPath();
+        Files.writeString(root.resolve("Unrelated.java"), "class Unrelated {}");
+        Files.writeString(root.resolve("Other.java"), "class Other {}");
 
-        SourceInfo info = identify("import foo.bar.*; void main() { new Other(); }");
+        SourceInfo info = new SourceInfoParser(new Platform()).identify(Files.writeString(root.resolve("Sample.java"),
+                "import foo.bar.*; void main() { new Other(); }"));
 
         assertThat(info.files()).containsExactly(root.resolve("Sample.java"), root.resolve("Other.java"));
         assertThat(info.folders()).containsExactly(root, root.resolve("foo/bar"));
