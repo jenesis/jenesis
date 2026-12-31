@@ -278,18 +278,15 @@ The workflow builds with `jenesis.project.version` set, then hands `target/stage
 matching `v<version>` tag. The GitHub release carries the jar and its POM beside the archives, each with its
 signature and its own `.sha256`, so the `maven` template that
 `https://jenesis.build/.well-known/java-repository.properties` publishes can name the release as the artifact's
-location; GitHub adds the source code itself. `project.properties` carries the POM metadata that a module declaration cannot express. A further step publishes both archives to SDKMAN itself, against the vendor API at
-`state.sdkman.io`: it logs in with `SDKMAN_EMAIL` and `SDKMAN_PASSWORD` for a ten-minute token, then posts
-each candidate with its download URL, its SHA-256 and the `stable` and `latest` tags that make it the version
-`sdk install` resolves. The token expires quickly and the archives must already be attached to the release,
-so the step runs after JReleaser, never before it.
+location; GitHub adds the source code itself. `project.properties` carries the POM metadata that a module declaration cannot express.
 
-That step exists only because JReleaser cannot reach the new API: it hardcodes `https://vendors.sdkman.io`,
-authenticates with `Consumer-Key` and `Consumer-Token` headers, and exposes no property to repoint the host,
-so a vendor account issued as an email and password cannot be used through it. When JReleaser gains support,
-the way back is to uncomment the three `sdkman` blocks in `jreleaser.yml`, delete the **Publish the SDKMAN
-candidates** step, and hand JReleaser the vendor credentials through whatever environment variables it then
-defines. Nothing else in the release depends on the choice.
+A further step runs JReleaser once more to publish both archives to SDKMAN: `jreleaser-sdkman.yml` posts each candidate to
+`state.sdkman.io` with its download URL, its checksums and the `stable` and `latest` tags that make it the version
+`sdk install` resolves. SDKMAN names the archives attached to the release, so the step runs after the release, never
+before it. It has a configuration of its own because JReleaser refuses to start without every credential a
+configuration can need: this one needs `SDKMAN_EMAIL` and `SDKMAN_PASSWORD` alone, so the step is never handed the
+signing key or the credentials of Maven Central. The file is read from the commit the workflow runs from, not the
+released one, so a tag older than the file is published as well.
 
 The last two steps make both archives installable with [mise](https://mise.jdx.dev), for which JReleaser has
 no packager. The [packslip](https://packslip.dev) action attests each archive's build provenance, signs a
