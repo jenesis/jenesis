@@ -5228,7 +5228,7 @@ public record Project(
                 resolver.maven|maven|maven|closest|latest|release|stable|fail|managed: which version a Maven coordinate resolves to; stable skips pre-release qualifiers, fail rejects a coordinate two dependencies require at different versions, managed rejects that and any version only a dependency's POM names
                 resolver.module|first|first|ignore|fail|managed: what to do with the versions a module-info records; fail rejects two requires that record different versions, managed rejects that and any module only another module's requires names
                 pin.file||Write the pins of the jenesis.pin.groups of every module to this properties file, and every other group's to the module declarations; a pom.xml never reads it, and a file a project provides names only a folder inside the project
-                pin.groups|main|Comma-separated groups whose pins jenesis.pin.file writes to the file, or * for every group; a module importing the file into one of them loses that group's pin lines from its declaration
+                pin.groups|main|Comma-separated groups whose pins jenesis.pin.file or jenesis.pin.bom writes to the file, or * for every group; a module importing the file into one of them loses that group's pin lines from its declaration
                 pin.provided||Comma-separated pin files whose entries this one leaves out, where the version and hash are the same
                 pin.concurrency|(processor count)|Rewrite at most this many modules' pins at once; 0 is unbounded
                 pin.checksum|true|Record content checksums in the pins that the pin selector writes
