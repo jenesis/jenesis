@@ -802,7 +802,7 @@ public record Project(
                       skill/tags       pins, BOMs, aliases, layers, agents, native access, signatures
                       skill/tools      a file in a module switches a tool on: tests, quality, generators
                       skill/settings   the configuration selector, where settings live, the useful ones
-                      skill/execute    Execute runs the main class, jpx a released program or a source file
+                      skill/execute    Execute runs the main class; ToolProvider services, @<file>
                       skill/pinning    versions, checksums, signatures, and when to offer them
                       skill/plugins    jenesis.plugins.properties, its hook points, inputs and arguments
                       skill/extend     write a plugin for what nothing built in does
@@ -2703,23 +2703,9 @@ public record Project(
                     A jar the JVM refuses is no jar the build can repair: the fix is a tag, a process
                     file, or the dependency itself.
 
-                    ## Run a released program, or one source file
-
-                      jpx <module>[@<version>][/<main-class>] [args...]
-                      jpx <groupId>:<artifactId>[@<version>][/<main-class>] [args...]
-                      jpx <file>.java [args...]
-
-                    jpx builds no project: it installs the closure of what it is named below
-                    ~/.jenesis/jpx and runs it, a module on the module path and a Maven coordinate on
-                    the class path; java build/jenesis/Jpx.java is the same command. A source file runs
-                    as java runs one, over the modules that it and the source files it refers to name in
-                    `import module`, and @jenesis.pin lines in the comment of its main method fix their
-                    versions. --pin prints the command that repeats a run, its version and --hash
-                    included, in place of running it. --compile keeps the classes of a source file until
-                    it changes, and --aot an ahead-of-time cache of what a run loads, for the next to
-                    start faster. demo-82-jpx shows each.
-
-                    ## Inside another program
+                    To run a released program, or a single source file over the modules it imports,
+                    without a project: java build/jenesis/Jpx.java <module> or <file>.java, which an
+                    installed jpx runs as well; --help lists its options.
 
                     To run a build, or a published program, inside your own JVM rather than as a
                     process of its own, the same three commands are java.util.spi.ToolProvider
