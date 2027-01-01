@@ -718,12 +718,24 @@ public class PinModuleInfo implements BuildStep {
         }
         regenerated.addAll(covered);
         SequencedMap<String, String> merged = new TreeMap<>();
-        int insertAt = -1;
+        int insertAt = -1, first = release == null ? -1 : located.stream()
+                .filter(tag -> tag.name().startsWith("jenesis."))
+                .mapToInt(Tag::line)
+                .min()
+                .orElse(-1);
         List<String> kept = new ArrayList<>();
         for (int lineIndex = 0; lineIndex < lines.size(); lineIndex++) {
             Tag tag = pinTags.get(lineIndex);
-            if (tag != null && !guarded.containsKey(expand(tag.token()))) {
+            if (lineIndex == first) {
                 if (lineIndex == 0 && opening >= 0) {
+                    kept.add(prefix.stripTrailing());
+                    String line = lines.getFirst();
+                    lines.set(0, line.length() > prefix.length() ? continuation + line.substring(prefix.length()) : null);
+                }
+                kept.add(continuation + "@jenesis.release " + release);
+            }
+            if (tag != null && !guarded.containsKey(expand(tag.token()))) {
+                if (lineIndex == 0 && opening >= 0 && kept.isEmpty()) {
                     kept.add(prefix.stripTrailing());
                 }
                 if (insertAt < 0) {
@@ -753,7 +765,7 @@ public class PinModuleInfo implements BuildStep {
             merged.put(entry.getKey(), entry.getValue());
         }
         List<String> tags = new ArrayList<>();
-        if (release != null) {
+        if (release != null && first < 0) {
             tags.add(continuation + "@jenesis.release " + release);
         }
         for (Map.Entry<String, String> entry : merged.entrySet()) {
