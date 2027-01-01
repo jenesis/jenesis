@@ -297,8 +297,11 @@ compiler.javac(javac -> …)))`); a new child is a configurator on its parent, n
 
 **A tag states what a module is, a file what a build does with it.** A `@jenesis.*` tag of `module-info.java`, and
 its `<!--jenesis.*-->` twin in a `pom.xml`, is a language extension: it declares a static property of the module that
-holds in every build and profile - its release, its main class, what it requires, pins, attaches or grants. A file in
-a configuration folder is for a plugin and for any special treatment a build or a profile may vary. A file may replace
+holds in every build and profile - its release, its main class, what it requires, pins, attaches or grants. What the
+modules of a build have in common is a setting that stands in for a tag a module leaves out (`jenesis.project.release`)
+or adds to its tags (`jenesis.dependency.boms`, `jenesis.dependency.signatures`): a default that a profile may vary,
+which never replaces what a tag declares and which a `pom.xml`, with a parent of its own, does not read. A file in a
+configuration folder is for a plugin and for any special treatment a build or a profile may vary. A file may replace
 the default arguments a tag carries, never what the tag declares: `@jenesis.attach <token> <options>` names an agent
 and its default options, and a line of `agents.properties` replaces those options whole. A tag owns every line below
 it, so its value is validated where it is parsed; the one tag that takes free text, `@jenesis.attach`, reads it from

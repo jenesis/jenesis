@@ -64,6 +64,7 @@ public record Project(
         boolean sources,
         boolean documentation,
         Pinning pinning,
+        String release,
         String version,
         String tag,
         String revision,
@@ -289,6 +290,7 @@ public record Project(
                                                              project.licenseFiles(Dependencies.SPDX),
                                                              project.boms(),
                                                              project.signatures(),
+                                                             project.release(),
                                                              (descriptor, mergedRepos, mergedResolvers) -> bomAware.apply(
                                         new ProjectModuleDescriptor(descriptor)
                                                 .location(descriptor.location())
@@ -333,7 +335,8 @@ public record Project(
             executor.addModule(PIN, PinModule.ofEnvironment(project.environment(),
                     project.root(),
                     "module-info.java",
-                    (path, file) -> PinModuleInfo.ofEnvironment(project.environment(), "module", path, List.of(file), project.hashFunction()),
+                    (path, file) -> PinModuleInfo.ofEnvironment(project.environment(), "module", path, List.of(file), project.hashFunction())
+                            .release(project.release() == null ? Integer.toString(Runtime.version().feature()) : null),
                     project.hashFunction()).plugins(project.toolPlugins()), BUILD, RELEASE);
             executor.addModule(PLUGIN, project.toolPlugins().goal(project.profiles()));
             return name -> {
@@ -398,6 +401,7 @@ public record Project(
                                                              project.licenseFiles(Dependencies.SPDX),
                                                              project.boms(),
                                                              project.signatures(),
+                                                             project.release(),
                                                              (descriptor, mergedRepos, mergedResolvers) -> bomAware.apply(
                                         new ProjectModuleDescriptor(descriptor)
                                                 .location(descriptor.location())
@@ -442,7 +446,8 @@ public record Project(
                     PinModule.ofEnvironment(project.environment(),
                             project.root(),
                             "module-info.java",
-                            (path, file) -> PinModuleInfo.ofEnvironment(project.environment(), "module", path, List.of(file), project.hashFunction()),
+                            (path, file) -> PinModuleInfo.ofEnvironment(project.environment(), "module", path, List.of(file), project.hashFunction())
+                                    .release(project.release() == null ? Integer.toString(Runtime.version().feature()) : null),
                             project.hashFunction()).plugins(project.toolPlugins()),
                     BUILD,
                     RELEASE);
@@ -2158,7 +2163,9 @@ public record Project(
 
                       @jenesis.release <V>   Java release target (default: the running JDK's, which a
                                              [RELEASE] line names); <V>-preview also
-                                             enables its preview features, to compile and to run
+                                             enables its preview features, to compile and to run;
+                                             jenesis.project.release sets it for every module
+                                             without the tag
                       @jenesis.main <class>  main class; in a module tagged @jenesis.test, the class
                                              whose main method is the tests, run without a test
                                              framework and judged by its exit code
@@ -2342,6 +2349,9 @@ public record Project(
                           not stable across repositories; [<group>/]pin-<name>.properties reads a
                           local file from jenesis.project.boms. Local @jenesis.pin lines override BOM
                           entries, and the last declared BOM wins a conflict.
+                          jenesis.dependency.boms names local files every module imports ahead of
+                          its own, as jenesis.dependency.signatures names signature lists, so that
+                          no module repeats them; a profile may name others.
                           A key in that file is <module>, <groupId>/<artifactId>, or a full
                           <repository>/<coordinate>, which is the form a type or a classifier needs:
                           maven/<groupId>/<native-library>/jar/linux-x86_64, because
@@ -2717,7 +2727,9 @@ public record Project(
                     to pin whenever you add or change one. `pin` records resolved versions and
                     checksums back into pom.xml (a <!--jenesis.pin ... --> comment, which changes
                     nothing Maven resolves) or module-info.java (@jenesis.pin tags), idempotently,
-                    refreshing only the lines matching the local platform. Beside a line per jar it
+                    refreshing only the lines matching the local platform. A module-info.java that
+                    declares no @jenesis.release gets one as well, naming the JDK the build runs on,
+                    unless jenesis.project.release names the release of every module. Beside a line per jar it
                     writes one per POM the resolution read - a dependency's own, every parent, every
                     imported BOM - as maven/<groupId>/<artifactId>/pom <version> <algo>/<hex>, once per
                     version read; such a line pins the bytes of that file and selects no version,
@@ -3041,7 +3053,7 @@ public record Project(
                 case "demos" -> """
                     # Jenesis - Copy a demo
 
-                    84 demos under `demo/`, each self-contained, runnable and minimal, ordered so the
+                    85 demos under `demo/`, each self-contained, runnable and minimal, ordered so the
                     sequence doubles as a tutorial; `demo/README.md` indexes them. Find the one
                     matching the task and copy its shape rather than inventing configuration.
 
@@ -3118,6 +3130,8 @@ public record Project(
                                          file over the modules it imports, without building),
                                          83 tools-api (a build inside another program's JVM),
                                          84 jbang (a build as a JBang script)
+                      Many modules       85 module-defaults (the release and the BOMs of every
+                                         module, named once and replaced by a profile)
 
                     The overview and the other pages: java build/jenesis/Make.java skill/start
                     """;
@@ -3624,6 +3638,7 @@ public record Project(
                 null,
                 null,
                 null,
+                null,
                 Collections.unmodifiableSequencedSet(new LinkedHashSet<>(List.of(BUILD))),
                 assembler,
                 BuildExecutor.Configuration::new,
@@ -3975,6 +3990,10 @@ public record Project(
         if (documentation != null) {
             project = project.documentation(documentation);
         }
+        String release = environment.value("project.release", Setting.PROJECT);
+        if (release != null) {
+            project = project.release(release);
+        }
         String version = environment.getProperty("project.version", Setting.PROJECT);
         if (version != null) {
             try {
@@ -4058,6 +4077,7 @@ public record Project(
                 sources,
                 documentation,
                 pinning,
+                release,
                 version,
                 tag,
                 revision,
@@ -4088,6 +4108,7 @@ public record Project(
                 sources,
                 documentation,
                 pinning,
+                release,
                 version,
                 tag,
                 revision,
@@ -4118,6 +4139,7 @@ public record Project(
                 sources,
                 documentation,
                 pinning,
+                release,
                 version,
                 tag,
                 revision,
@@ -4148,6 +4170,7 @@ public record Project(
                 sources,
                 documentation,
                 pinning,
+                release,
                 version,
                 tag,
                 revision,
@@ -4178,6 +4201,7 @@ public record Project(
                 sources,
                 documentation,
                 pinning,
+                release,
                 version,
                 tag,
                 revision,
@@ -4208,6 +4232,7 @@ public record Project(
                 sources,
                 documentation,
                 pinning,
+                release,
                 version,
                 tag,
                 revision,
@@ -4238,6 +4263,7 @@ public record Project(
                 sources,
                 documentation,
                 pinning,
+                release,
                 version,
                 tag,
                 revision,
@@ -4268,6 +4294,7 @@ public record Project(
                 sources,
                 documentation,
                 pinning,
+                release,
                 version,
                 tag,
                 revision,
@@ -4298,6 +4325,7 @@ public record Project(
                 sources,
                 documentation,
                 pinning,
+                release,
                 version,
                 tag,
                 revision,
@@ -4328,6 +4356,7 @@ public record Project(
                 sources,
                 documentation,
                 pinning,
+                release,
                 version,
                 tag,
                 revision,
@@ -4358,6 +4387,7 @@ public record Project(
                 sources,
                 documentation,
                 pinning,
+                release,
                 version,
                 tag,
                 revision,
@@ -4388,6 +4418,7 @@ public record Project(
                 sources,
                 documentation,
                 pinning,
+                release,
                 version,
                 tag,
                 revision,
@@ -4418,6 +4449,7 @@ public record Project(
                 sources,
                 documentation,
                 pinning,
+                release,
                 version,
                 tag,
                 revision,
@@ -4448,6 +4480,7 @@ public record Project(
                 sources,
                 documentation,
                 pinning,
+                release,
                 version,
                 tag,
                 revision,
@@ -4478,6 +4511,7 @@ public record Project(
                 sources,
                 documentation,
                 pinning,
+                release,
                 version,
                 tag,
                 revision,
@@ -4508,6 +4542,38 @@ public record Project(
                 sources,
                 documentation,
                 pinning,
+                release,
+                version,
+                tag,
+                revision,
+                tree,
+                defaultTarget,
+                assembler,
+                configurator,
+                repositories,
+                resolvers,
+                plugins,
+                environment);
+    }
+
+    public Project release(String release) {
+        return new Project(root,
+                target,
+                reproduce,
+                artifacts,
+                metadata,
+                configuration,
+                boms,
+                signatures,
+                profiles,
+                cache,
+                hashFunction,
+                layout,
+                tests,
+                sources,
+                documentation,
+                pinning,
+                release,
                 version,
                 tag,
                 revision,
@@ -4538,6 +4604,7 @@ public record Project(
                 sources,
                 documentation,
                 pinning,
+                release,
                 version,
                 tag,
                 revision,
@@ -4568,6 +4635,7 @@ public record Project(
                 sources,
                 documentation,
                 pinning,
+                release,
                 version,
                 tag,
                 revision,
@@ -4598,6 +4666,7 @@ public record Project(
                 sources,
                 documentation,
                 pinning,
+                release,
                 version,
                 tag,
                 revision,
@@ -4628,6 +4697,7 @@ public record Project(
                 sources,
                 documentation,
                 pinning,
+                release,
                 version,
                 tag,
                 revision,
@@ -4658,6 +4728,7 @@ public record Project(
                 sources,
                 documentation,
                 pinning,
+                release,
                 version,
                 tag,
                 revision,
@@ -4688,6 +4759,7 @@ public record Project(
                 sources,
                 documentation,
                 pinning,
+                release,
                 version,
                 tag,
                 revision,
@@ -4718,6 +4790,7 @@ public record Project(
                 sources,
                 documentation,
                 pinning,
+                release,
                 version,
                 tag,
                 revision,
@@ -4748,6 +4821,7 @@ public record Project(
                 sources,
                 documentation,
                 pinning,
+                release,
                 version,
                 tag,
                 revision,
@@ -4783,6 +4857,7 @@ public record Project(
                 sources,
                 documentation,
                 pinning,
+                release,
                 version,
                 tag,
                 revision,
@@ -4813,6 +4888,7 @@ public record Project(
                 sources,
                 documentation,
                 pinning,
+                release,
                 version,
                 tag,
                 revision,
@@ -4973,6 +5049,7 @@ public record Project(
                 project.documentation|false|Assemble a javadoc jar for every staged module
                 documentation.empty|false|Archive that javadoc jar holding nothing but an INTENTIONALLY_EMPTY file instead of rendering the documentation, for a repository such as Maven Central that requires the jar but not its content
                 documentation.aggregate|false|Document every staged module in one javadoc run, staged as a site and a javadoc.jar under stage/javadoc; requires jenesis.project.sources, as it reads each module's sources jar
+                project.release||Java release, <release> or <release>-preview, that every module-info.java without an @jenesis.release of its own compiles for; default: the release of the JDK the build runs on
                 project.version||Version stamped onto every produced artifact, a module version that starts with a digit; unset leaves modules unversioned and POMs at 0-SNAPSHOT, and an empty value is refused
                 project.tag||SCM tag recorded in the generated POM and SBOM; empty for none
                 project.revision||Source revision, such as a commit id, recorded in the SBOM; empty for none
@@ -5051,6 +5128,8 @@ public record Project(
                 print.docker|true|The image notice when a build or run is containerized
                 print.reproduce|true|The steps that did not reproduce when jenesis.project.reproduce builds twice, beside the summary line
                 dependency.pin||strict|versions|ignore; unset keeps existing pins and tolerates missing ones
+                dependency.boms||Comma-separated [<group>/]pin-<name>.properties files of jenesis.project.boms that every module-info.java imports ahead of its own @jenesis.bom lines, so that what a module declares wins
+                dependency.signatures||Comma-separated [<group>/]signature-<name>.properties files of jenesis.project.signatures that every module-info.java reads beside its own @jenesis.signature lines
                 dependency.native|ignore|ignore|warn|strict: what to do when a module runs a jar whose Jenesis-Native-Access names a module it does not grant with @jenesis.native; warn reports it, strict fails the build
                 resolver.maven|maven|maven|closest|latest|release|stable|fail|managed: which version a Maven coordinate resolves to; stable skips pre-release qualifiers, fail rejects a coordinate two dependencies require at different versions, managed rejects that and any version only a dependency's POM names
                 resolver.module|first|first|ignore|fail|managed: what to do with the versions a module-info records; fail rejects two requires that record different versions, managed rejects that and any module only another module's requires names

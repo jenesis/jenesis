@@ -19,6 +19,7 @@ import build.jenesis.project.AssemblyRequirement;
 import build.jenesis.project.JavaToolchainModule;
 import build.jenesis.project.MultiProjectModule;
 import build.jenesis.step.Bind;
+import build.jenesis.step.Versions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -1035,7 +1036,8 @@ public class ModularProjectTest {
                 .boms(new LinkedHashSet<>(List.of(project))));
         assertThatThrownBy(() -> executor.execute(Runnable::run).toCompletableFuture().join())
                 .hasRootCauseInstanceOf(IllegalArgumentException.class)
-                .hasRootCauseMessage("Local BOM not found: main/pin-missing.properties");
+                .hasRootCauseMessage("Local BOM not found: main/pin-missing.properties"
+                        + " - no location of jenesis.project.boms holds pin-missing.properties");
     }
 
     @Test
@@ -1062,6 +1064,189 @@ public class ModularProjectTest {
         Path module = results.get("module/module-/manifests");
         assertThat(module.resolve(BuildStep.VERSIONS)).doesNotExist();
         assertThat(module.resolve(BuildStep.VERSIONS)).doesNotExist();
+    }
+
+    @Test
+    public void compiles_a_module_without_a_release_for_the_release_of_the_project() throws IOException {
+        Files.writeString(project.resolve("module-info.java"), """
+                module foo { }
+                """);
+        Path manifests = manifests(new ModularProject("module", project).release("21"));
+        assertThat(SequencedProperties.ofFiles(manifests.resolve(BuildStep.MODULE)).getProperty("release")).isEqualTo("21");
+        assertThat(SequencedProperties.ofFiles(manifests.resolve("process/javac.properties")).getProperty("--release"))
+                .isEqualTo("21");
+    }
+
+    @Test
+    public void a_release_a_module_declares_wins_over_the_release_of_the_project() throws IOException {
+        Files.writeString(project.resolve("module-info.java"), """
+                /**
+                 * @jenesis.release 17
+                 */
+                module foo { }
+                """);
+        Path manifests = manifests(new ModularProject("module", project).release("21"));
+        assertThat(SequencedProperties.ofFiles(manifests.resolve(BuildStep.MODULE)).getProperty("release")).isEqualTo("17");
+    }
+
+    @Test
+    public void records_the_preview_features_of_the_release_of_the_project() throws IOException {
+        Files.writeString(project.resolve("module-info.java"), """
+                module foo { }
+                """);
+        String feature = Integer.toString(Runtime.version().feature());
+        Path manifests = manifests(new ModularProject("module", project).release(feature + "-preview"));
+        try (InputStream in = Files.newInputStream(manifests.resolve(Versions.MANIFEST))) {
+            assertThat(new Manifest(in).getMainAttributes().getValue(PathPlacement.PREVIEW)).isEqualTo(feature);
+        }
+    }
+
+    @Test
+    public void refuses_a_malformed_release_of_the_project() {
+        assertThatThrownBy(() -> new ModularProject("module", project).release("latest"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("jenesis.project.release is latest: expected <release> or <release>-preview,"
+                        + " as 25 or 25-preview");
+    }
+
+    @Test
+    public void imports_the_boms_of_the_project_ahead_of_those_a_module_declares() throws IOException {
+        Files.writeString(project.resolve("pin-broad.properties"), """
+                bar = 1.0
+                qux = 1.0
+                """);
+        Files.writeString(project.resolve("pin-narrow.properties"), """
+                bar = 2.0
+                """);
+        Files.writeString(project.resolve("module-info.java"), """
+                /**
+                 * @jenesis.bom pin-narrow.properties
+                 */
+                module foo {
+                  requires bar;
+                }
+                """);
+        Path manifests = manifests(ModularProject.ofEnvironment(
+                new Environment(Map.of("dependency.boms", "pin-broad.properties, kotlinc/pin-broad.properties")),
+                "module",
+                project).boms(new LinkedHashSet<>(List.of(project))));
+        SequencedProperties boms = SequencedProperties.ofFiles(manifests.resolve(BuildStep.BOMS));
+        assertThat(boms.stringPropertyNames()).contains("file/main/pin-broad.properties",
+                "file/kotlinc/pin-broad.properties",
+                "file/main/pin-narrow.properties");
+        assertThat(boms.getProperty("entry/main/module/bar")).isEqualTo("2.0");
+        assertThat(boms.getProperty("entry/main/module/qux")).isEqualTo("1.0");
+        assertThat(boms.getProperty("entry/kotlinc/module/bar")).isEqualTo("1.0");
+    }
+
+    @Test
+    public void a_bom_of_the_project_a_module_repeats_keeps_the_place_the_module_gives_it() throws IOException {
+        Files.writeString(project.resolve("pin-first.properties"), """
+                bar = 1.0
+                """);
+        Files.writeString(project.resolve("pin-second.properties"), """
+                bar = 2.0
+                """);
+        Files.writeString(project.resolve("module-info.java"), """
+                /**
+                 * @jenesis.bom pin-second.properties
+                 * @jenesis.bom pin-first.properties
+                 */
+                module foo {
+                  requires bar;
+                }
+                """);
+        Path manifests = manifests(new ModularProject("module", project)
+                .boms(new LinkedHashSet<>(List.of(project)))
+                .bomImports(new LinkedHashSet<>(List.of("pin-first.properties"))));
+        assertThat(SequencedProperties.ofFiles(manifests.resolve(BuildStep.BOMS)).getProperty("entry/main/module/bar"))
+                .isEqualTo("1.0");
+    }
+
+    @Test
+    public void a_guarded_bom_a_module_declares_follows_the_boms_of_the_project() throws IOException {
+        Files.writeString(project.resolve("pin-first.properties"), """
+                bar = 1.0
+                """);
+        Files.writeString(project.resolve("pin-second.properties"), """
+                bar = 2.0
+                """);
+        Files.writeString(project.resolve("module-info.java"), """
+                /**
+                 * @jenesis.bom pin-first.properties (windows)
+                 */
+                module foo {
+                  requires bar;
+                }
+                """);
+        Path manifests = manifests(new ModularProject("module", project)
+                .platform(new Platform(new TreeSet<>(List.of("windows", "x86_64"))))
+                .boms(new LinkedHashSet<>(List.of(project)))
+                .bomImports(new LinkedHashSet<>(List.of("pin-first.properties", "pin-second.properties"))));
+        assertThat(SequencedProperties.ofFiles(manifests.resolve(BuildStep.BOMS)).getProperty("entry/main/module/bar"))
+                .isEqualTo("1.0");
+    }
+
+    @Test
+    public void a_bom_a_module_fetches_follows_the_boms_of_the_project() throws IOException {
+        Files.writeString(project.resolve("pin-team.properties"), """
+                org.slf4j/slf4j-api = 2.0.16
+                """);
+        Files.writeString(project.resolve("module-info.java"), """
+                /**
+                 * @jenesis.bom org.slf4j/slf4j-bom 2.0.17
+                 * @jenesis.pin org.slf4j/slf4j-api 2.0.18
+                 */
+                module foo {
+                  requires org.slf4j;
+                }
+                """);
+        Path manifests = manifests(new ModularProject("module", project)
+                .boms(new LinkedHashSet<>(List.of(project)))
+                .bomImports(new LinkedHashSet<>(List.of("pin-team.properties"))));
+        assertThat(SequencedProperties.ofFiles(manifests.resolve(BuildStep.BOMS)).stringPropertyNames())
+                .as("the last declared bill of materials wins")
+                .containsExactly("file/main/pin-team.properties",
+                        "entry/main/maven/org.slf4j/slf4j-api",
+                        "bom/main/maven/org.slf4j/slf4j-bom");
+        assertThat(SequencedProperties.ofFiles(manifests.resolve(BuildStep.VERSIONS))
+                .getProperty("main/maven/org.slf4j/slf4j-api")).isEqualTo("2.0.18");
+    }
+
+    @Test
+    public void reads_the_signatures_of_the_project_beside_those_a_module_declares() throws IOException {
+        Files.writeString(project.resolve("signature-team.properties"), """
+                OpenPGP/AAAA = org.slf4j/*
+                """);
+        Files.writeString(project.resolve("module-info.java"), """
+                /**
+                 * @jenesis.signature OpenPGP/BBBB bar
+                 */
+                module foo {
+                  requires bar;
+                }
+                """);
+        Path manifests = manifests(ModularProject.ofEnvironment(
+                new Environment(Map.of("dependency.signatures", "signature-team.properties")),
+                "module",
+                project).signatures(new LinkedHashSet<>(List.of(project))));
+        assertThat(SequencedProperties.ofFiles(manifests.resolve(BuildStep.SIGNATURES))).containsOnly(
+                Map.entry("OpenPGP/AAAA", "main/maven/org.slf4j/*"),
+                Map.entry("OpenPGP/BBBB", "main/module/bar"));
+    }
+
+    @Test
+    public void refuses_a_bom_of_the_project_that_is_no_local_file() {
+        for (String entry : List.of("org.slf4j/slf4j-bom", "/pin-team.properties", "a/b/pin-team.properties")) {
+            assertThatThrownBy(() -> ModularProject.ofEnvironment(
+                    new Environment(Map.of("dependency.boms", entry)),
+                    "module",
+                    project))
+                    .as(entry)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("jenesis.dependency.boms names " + entry + ": expected [<group>/]pin-<name>.properties,"
+                            + " a file of a location of jenesis.project.boms");
+        }
     }
 
     @Test
@@ -1098,6 +1283,7 @@ public class ModularProjectTest {
                 Collections.emptyNavigableSet(),
                 Collections.emptyNavigableSet(),
                 Collections.emptyNavigableSet(),
+                null,
                 (_, _, _) -> AssemblyDescriptor.of((buildExecutor, _) -> buildExecutor.addModule("java",
                         new JavaToolchainModule(),
                         "../sources",
@@ -1106,7 +1292,7 @@ public class ModularProjectTest {
         root.execute(Runnable::run).toCompletableFuture().join();
         assertThat(printed).containsExactly("[RELEASE]   unset compiles for release " + Runtime.version().feature()
                 + ", the JDK the build runs on, as unset" + File.separator + "module-info.java declares no"
-                + " @jenesis.release - @jenesis.release sets it");
+                + " @jenesis.release - @jenesis.release sets it, which pin adds, or jenesis.project.release for every module");
     }
 
     @Test
@@ -1152,6 +1338,7 @@ public class ModularProjectTest {
                 Collections.emptyNavigableSet(),
                 Collections.emptyNavigableSet(),
                 Collections.emptyNavigableSet(),
+                null,
                 (descriptor, _, _) -> {
                     switch (descriptor.name()) {
                         case "module-foo" -> {

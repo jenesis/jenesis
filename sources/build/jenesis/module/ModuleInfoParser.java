@@ -14,7 +14,7 @@ import static java.util.Objects.requireNonNull;
 public class ModuleInfoParser {
 
     private static final Pattern COORDINATE = Pattern.compile("[A-Za-z0-9_.:+~@*/-]+");
-    private static final Pattern RELEASE = Pattern.compile("[1-9][0-9]*(-preview)?");
+    static final Pattern RELEASE = Pattern.compile("[1-9][0-9]*(-preview)?");
     private static final Pattern MARGIN = Pattern.compile("^\\s*(\\*+|///)?");
     private static final Pattern ENTITY = Pattern.compile("&(#[0-9]+|#[xX][0-9A-Fa-f]+|amp|lt|gt|quot|apos|nbsp);");
     private static final Set<String> BLOCKS = Set.of("p", "div", "pre", "ul", "ol", "dl", "table", "blockquote",
