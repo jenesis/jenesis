@@ -13,11 +13,11 @@ on:
         type: string
 
 # A called workflow does not inherit the caller's environment, so the remotes are named here as well.
-# The official plugins, the modules of build.jenesis, are read from Central itself: the demos pin a plugin
-# release that the mirror and the module index can serve hours after it is published.
+# The official plugins, the modules of build.jenesis, are read from the mirror and then from Central itself: the
+# demos pin a plugin release that the mirror and the module index can serve hours after it is published.
 env:
   MAVEN_REPOSITORY_URI: https://maven-central.storage-download.googleapis.com/maven2/,https://repo1.maven.org/maven2/
-  JENESIS_REPOSITORY_URI: maven:2:https://repo1.maven.org/maven2/|build.jenesis,https://repo.jenesis.build/
+  JENESIS_REPOSITORY_URI: maven:2:https://maven-central.storage-download.googleapis.com/maven2/|build.jenesis,maven:2:https://repo1.maven.org/maven2/|build.jenesis,https://repo.jenesis.build/
 
 jobs:
   demo:

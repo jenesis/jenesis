@@ -1,0 +1,42 @@
+# SDKMAN is published by a run of JReleaser of its own, after the release: JReleaser validates every credential a
+# configuration needs, and this one needs those of SDKMAN alone, whether it follows a release or finishes one.
+project:
+  name: jenesis
+  description: A Java-native build tool.
+  copyright: 2024 Rafael Winterhalter
+  authors: [Rafael Winterhalter]
+  license: Apache-2.0
+  links:
+    homepage: https://github.com/jenesis/jenesis
+  languages:
+    java:
+      groupId: build.jenesis
+      artifactId: jenesis
+      version: '25'
+      mainClass: build.jenesis.Make
+
+release:
+  github:
+    owner: jenesis
+    name: jenesis
+    branch: main
+    tagName: 'v{{projectVersion}}'
+
+# MAJOR tags a version stable and latest, which makes it the one `sdk install` resolves.
+distributions:
+  jenesis:
+    type: JAVA_BINARY
+    artifacts:
+      - path: 'sdk/jenesis-{{projectVersion}}.zip'
+    sdkman:
+      active: ALWAYS
+      candidate: jenesis
+      command: MAJOR
+  jpx:
+    type: JAVA_BINARY
+    artifacts:
+      - path: 'sdk/jpx-{{projectVersion}}.zip'
+    sdkman:
+      active: ALWAYS
+      candidate: jpx
+      command: MAJOR

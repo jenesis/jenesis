@@ -116,6 +116,12 @@ jobs:
             git push origin "refs/tags/$TAG"
           fi
 
+      - name: Download JReleaser
+        run: |
+          curl -fsSL -o "${RUNNER_TEMP}/jreleaser.jar" \
+            https://github.com/jreleaser/jreleaser/releases/download/v1.28.0/jreleaser-tool-provider-1.28.0.jar
+          echo "71df99802e8d84c6f37b58d30fa83166e8323bf18d1009ef137c6948a93235e6  ${RUNNER_TEMP}/jreleaser.jar" | sha256sum -c -
+
       - name: JReleaser deploy
         if: ${{ !inputs.published }}
         env:
@@ -129,11 +135,7 @@ jobs:
           JRELEASER_GPG_SECRET_KEY: ${{ secrets.GPG_SECRET_KEY }}
           JRELEASER_HOMEBREW_GITHUB_TOKEN: ${{ secrets.HOMEBREW_GITHUB_TOKEN }}
           JRELEASER_SCOOP_GITHUB_TOKEN: ${{ secrets.SCOOP_GITHUB_TOKEN }}
-        run: |
-          curl -fsSL -o "${RUNNER_TEMP}/jreleaser.jar" \
-            https://github.com/jreleaser/jreleaser/releases/download/v1.26.0/jreleaser-tool-provider-1.26.0.jar
-          echo "e601850b1da17b36848953c4c45671b8108b25ba94ee8b35caf37cd656e40639  ${RUNNER_TEMP}/jreleaser.jar" | sha256sum -c -
-          java -jar "${RUNNER_TEMP}/jreleaser.jar" full-release
+        run: java -jar "${RUNNER_TEMP}/jreleaser.jar" full-release
 
       - name: Download the released archives
         if: ${{ inputs.published }}
@@ -147,37 +149,13 @@ jobs:
 
       - name: Publish the SDKMAN candidates
         env:
-          VERSION: ${{ steps.version.outputs.version }}
-          EMAIL: ${{ secrets.SDKMAN_EMAIL }}
-          PASSWORD: ${{ secrets.SDKMAN_PASSWORD }}
+          JRELEASER_PROJECT_VERSION: ${{ steps.version.outputs.version }}
+          JRELEASER_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JRELEASER_SDKMAN_USERNAME: ${{ secrets.SDKMAN_EMAIL }}
+          JRELEASER_SDKMAN_PASSWORD: ${{ secrets.SDKMAN_PASSWORD }}
         run: |
-          if [ -z "${EMAIL}" ] || [ -z "${PASSWORD}" ]; then
-            echo "No SDKMAN credentials: set the SDKMAN_EMAIL and SDKMAN_PASSWORD secrets." >&2
-            exit 1
-          fi
-          TOKEN="$(curl -sS --fail-with-body https://state.sdkman.io/login \
-            -H 'Content-Type: application/json' \
-            -d "$(jq -n --arg email "${EMAIL}" --arg password "${PASSWORD}" \
-                    '{email: $email, password: $password}')" | jq -r '.token // empty')"
-          if [ -z "${TOKEN}" ]; then
-            echo "SDKMAN returned no token for ${EMAIL}." >&2
-            exit 1
-          fi
-          echo "::add-mask::${TOKEN}"
-          for CANDIDATE in jenesis jpx; do
-            DOWNLOAD="https://github.com/jenesis/jenesis/releases/download/v${VERSION}/${CANDIDATE}-${VERSION}.zip"
-            curl -fsIL -o /dev/null "${DOWNLOAD}"
-            curl -sS --fail-with-body -X POST https://state.sdkman.io/versions \
-              -H "Authorization: Bearer ${TOKEN}" \
-              -H 'Content-Type: application/json' \
-              -d "$(jq -n \
-                      --arg candidate "${CANDIDATE}" \
-                      --arg version "${VERSION}" \
-                      --arg url "${DOWNLOAD}" \
-                      --arg sha256sum "$(sha256sum "sdk/${CANDIDATE}-${VERSION}.zip" | cut -d' ' -f1)" \
-                      '{candidate: $candidate, version: $version, platform: "UNIVERSAL", visible: true,
-                        url: $url, sha256sum: $sha256sum, tags: ["stable", "latest"]}')"
-          done
+          git show "${GITHUB_SHA}:jreleaser-sdkman.yml" > jreleaser-sdkman.yml
+          java -jar "${RUNNER_TEMP}/jreleaser.jar" publish --config-file jreleaser-sdkman.yml
 
       - name: Publish the jenesis packslip for mise
         uses: jdx/packslip@74c75db7d611b36dd5a157999ec16cf823ccf80c # v1.2.0
