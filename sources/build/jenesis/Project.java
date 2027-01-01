@@ -2644,8 +2644,8 @@ public record Project(
                 case "execute" -> """
                     # Jenesis - Run what was built
 
-                      java build/jenesis/Execute.java [-J<option>...] [args...]
-                      jenesis-exec [-J<option>...] [args...]
+                      java build/jenesis/Execute.java [-J<option>...] [args...]  source mode, always available
+                      jenesis-exec [-J<option>...] [args...]                     installed CLI
 
                     Execute builds, finds the module declaring a main class and launches it on the
                     resolved runtime paths. Each leading -J<option> goes to the program's JVM, after
