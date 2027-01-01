@@ -1399,6 +1399,44 @@ public class ProjectTest {
     }
 
     @Test
+    public void pin_starts_the_file_it_writes_where_the_project_has_none() throws IOException {
+        Path file = root.resolve("build.jenesis/pin-first.properties");
+        List<Boolean> found = new ArrayList<>();
+        Project.Layout layout = (executor, _, _) -> {
+            executor.addModule("pin", (_, _) -> found.add(Files.exists(file)));
+            executor.addModule("other", (_, _) -> found.add(Files.exists(file)));
+            return Project.Layout.Selection::of;
+        };
+        Project project = Project.ofEnvironment(
+                        new Environment(Map.of("pin.file", "build.jenesis/pin-first.properties")).root(root),
+                        root)
+                .target(Files.createDirectory(root.resolve("target")))
+                .layout(layout);
+        project.build("other");
+        project.build("pin");
+        assertThat(found).as("only the selector that writes the file starts it").containsExactly(false, true);
+        assertThat(file).exists();
+    }
+
+    @Test
+    public void a_failed_pin_leaves_no_empty_file_behind() throws IOException {
+        Path file = root.resolve("build.jenesis/pin-first.properties");
+        Project.Layout layout = (executor, _, _) -> {
+            executor.addModule("pin", (_, _) -> {
+                throw new IllegalStateException("No pin is written");
+            });
+            return Project.Layout.Selection::of;
+        };
+        Project project = Project.ofEnvironment(
+                        new Environment(Map.of("pin.file", "build.jenesis/pin-first.properties")).root(root),
+                        root)
+                .target(Files.createDirectory(root.resolve("target")))
+                .layout(layout);
+        assertThatThrownBy(() -> project.build("pin")).hasStackTraceContaining("No pin is written");
+        assertThat(file).as("a later build would import an empty file without a word").doesNotExist();
+    }
+
+    @Test
     public void build_resolves_plus_prefixed_selectors_via_the_layout() throws IOException {
         Path target = Files.createDirectory(root.resolve("target"));
         Path source = Files.createDirectory(root.resolve("source"));

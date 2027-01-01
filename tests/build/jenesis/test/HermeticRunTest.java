@@ -90,6 +90,51 @@ public class HermeticRunTest {
         assertThat(tested()).contains("1 tests successful");
     }
 
+    @Test
+    public void a_first_pin_starts_the_bill_of_materials_every_module_imports() throws IOException {
+        project("modular_to_maven");
+        List<String> settings = List.of("-Djenesis.project.layout=modular_to_maven",
+                "-Djenesis.dependency.boms=pin-sample.properties",
+                "-Djenesis.pin.file=" + root.resolve("build.jenesis/pin-sample.properties"),
+                "-Djenesis.pin.groups=*");
+        make("the file is imported before it was ever written", settings, "pin");
+        make("pinning again reads what the first pin wrote", settings, "pin");
+        assertThat(root.resolve("tests/module-info.java")).content().doesNotContain("@jenesis.pin");
+        assertThat(root.resolve("build.jenesis/pin-sample.properties")).content().contains("org.junit.jupiter");
+        fresh();
+        make("a fresh checkout builds offline from the file alone",
+                Stream.concat(settings.stream(), OFFLINE.stream()).toList());
+        assertThat(tested()).contains("1 tests successful");
+    }
+
+    @Test
+    public void a_first_pin_that_finds_two_versions_leaves_every_declaration_as_it_was() throws IOException {
+        SequencedMap<String, String> declarations = new LinkedHashMap<>();
+        for (Map.Entry<String, String> module : List.of(Map.entry("first", "3.19.0"), Map.entry("second", "3.20.0"))) {
+            String declaration = """
+                    /**
+                     * @jenesis.release 25
+                     * @jenesis.pin org.apache.commons.lang3 %2$s
+                     * @jenesis.pin org.apache.commons/commons-lang3 %2$s
+                     */
+                    module %1$s {
+                        requires org.apache.commons.lang3;
+                    }
+                    """.formatted(module.getKey(), module.getValue());
+            write(module.getKey() + "/module-info.java", declaration);
+            declarations.put(module.getKey() + "/module-info.java", declaration);
+        }
+        StringWriter err = new StringWriter();
+        assertThat(run(new StringWriter(), err, List.of("-Djenesis.project.layout=modular_to_maven",
+                "-Djenesis.dependency.boms=pin-sample.properties",
+                "-Djenesis.pin.file=" + root.resolve("build.jenesis/pin-sample.properties")), "pin")).isNotZero();
+        assertThat(err.toString()).contains("3.19.0", "3.20.0", "a file holds one version of a coordinate");
+        for (Map.Entry<String, String> declaration : declarations.entrySet()) {
+            assertThat(root.resolve(declaration.getKey())).hasContent(declaration.getValue());
+        }
+        assertThat(root.resolve("build.jenesis/pin-sample.properties")).doesNotExist();
+    }
+
     private void write(String name, String content) throws IOException {
         Path file = root.resolve(name);
         Files.createDirectories(file.getParent());
@@ -124,6 +169,11 @@ public class HermeticRunTest {
     }
 
     private void make(String reason, List<String> settings, String... selectors) throws IOException {
+        StringWriter out = new StringWriter(), err = new StringWriter();
+        assertThat(run(out, err, settings, selectors)).as("%s%n%s%n%s", reason, out, err).isZero();
+    }
+
+    private int run(StringWriter out, StringWriter err, List<String> settings, String... selectors) throws IOException {
         List<String> arguments = new ArrayList<>(List.of("-Djenesis.make.root=" + root,
                 "-Djenesis.make.global=",
                 "-Djenesis.maven.local=" + Files.createDirectories(machine.resolve("m2")),
@@ -131,11 +181,9 @@ public class HermeticRunTest {
                 "-Djenesis.print.progress=false"));
         arguments.addAll(settings);
         arguments.addAll(List.of(selectors));
-        StringWriter out = new StringWriter(), err = new StringWriter();
-        int code = ToolProvider.findFirst("jenesis-make").orElseThrow().run(new PrintWriter(out),
+        return ToolProvider.findFirst("jenesis-make").orElseThrow().run(new PrintWriter(out),
                 new PrintWriter(err),
                 arguments.toArray(String[]::new));
-        assertThat(code).as("%s%n%s%n%s", reason, out, err).isZero();
     }
 
     private void project(String layout) throws IOException {

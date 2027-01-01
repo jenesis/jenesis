@@ -2756,7 +2756,9 @@ public record Project(
                     installed anew. Each
                     module resolves alone, so nothing makes them agree: pin/divergence reports every
                     coordinate the tree pins at more than one version, which is the signal that a
-                    shared version table is overdue. Enforce
+                    shared version table is overdue. To start such a file, name it in
+                    jenesis.pin.file and import it with jenesis.dependency.boms: the first `pin`
+                    creates it, where any other build refuses a file that does not exist. Enforce
                     coverage with -Djenesis.dependency.pin=strict, which fails a resolution reading a
                     jar or a POM without a pinned checksum.
 
@@ -3257,6 +3259,12 @@ public record Project(
                 buildExecutor.addStep("updates", new Updated(updates, paths, reporting, palette), resolved);
                 checked.add("updates");
             }
+            if (file != null) {
+                buildExecutor.addStep("file",
+                        new PinFile(paths, file, groups, provided, hashFunction),
+                        Stream.concat(inventories.stream(), checked.stream()));
+                checked.add("file");
+            }
             for (String path : paths) {
                 Path declaration = root.resolve(path).resolve(fileName);
                 if (!Files.isRegularFile(declaration)) {
@@ -3268,11 +3276,6 @@ public record Project(
                                 ? file == null ? pin : pin.exported(file.getFileName().toString()).exportedGroups(groups)
                                 : step,
                         Stream.concat((step instanceof PinModuleInfo ? inventories : built).stream(), checked.stream()));
-            }
-            if (file != null) {
-                buildExecutor.addStep("file",
-                        new PinFile(paths, file, groups, provided, hashFunction),
-                        Stream.concat(inventories.stream(), checked.stream()));
             }
             buildExecutor.addStep("divergence",
                     new Divergence(paths, printing, palette),
@@ -4999,8 +5002,22 @@ public record Project(
                 required.add(selector);
             }
         }
+        Path pinned = required.contains(PIN) || required.contains(PIN + "/file")
+                ? environment.path("pin.file", Setting.CONFINED)
+                : null;
+        boolean started = pinned != null && !Files.exists(root.resolve(pinned)), completed = false;
+        if (started) {
+            Files.createDirectories(root.resolve(pinned).getParent());
+            Files.createFile(root.resolve(pinned));
+        }
         try (Closeable _ = ProcessHandler.scope(); Closeable _ = Repository.Credential.scope()) {
-            return executor.execute(required, optional);
+            SequencedMap<String, Path> built = executor.execute(required, optional);
+            completed = true;
+            return built;
+        } finally {
+            if (started && !completed && Files.exists(root.resolve(pinned)) && Files.size(root.resolve(pinned)) == 0) {
+                Files.delete(root.resolve(pinned));
+            }
         }
     }
 
