@@ -196,6 +196,25 @@ public class ProjectTest {
     }
 
     @Test
+    public void pin_declares_the_release_of_a_module_unless_the_project_names_it() throws IOException {
+        Path declaration = Files.writeString(Files.createDirectories(root.resolve("sources")).resolve("module-info.java"), """
+                module example {}
+                """);
+        Map<String, String> named = new HashMap<>(settings);
+        named.put("project.release", "21");
+
+        Project.ofEnvironment(new Environment(named), root).target(root.resolve("target")).build(Project.PIN);
+        assertThat(declaration).hasContent("module example {}\n");
+        Project.ofEnvironment(new Environment(settings), root).target(root.resolve("target")).build(Project.PIN);
+        assertThat(declaration).hasContent("""
+                /**
+                 * @jenesis.release %d
+                 */
+                module example {}
+                """.formatted(Runtime.version().feature()));
+    }
+
+    @Test
     public void pin_runs_the_release_dry_and_pins_the_tool_a_release_plugin_resolved() throws IOException {
         Files.writeString(Files.createDirectories(root.resolve("sources")).resolve("module-info.java"), "module example {}");
         Files.writeString(Files.createDirectories(root.resolve("build.jenesis")).resolve("plugin-jreleaser.properties"), "");

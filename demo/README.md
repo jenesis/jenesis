@@ -134,6 +134,7 @@ Quick index
 | 82 | [`jpx`](demo-82-jpx/README.md)                                    | Run a released program, or a single source file, without building anything   | `java build/Demo.java`            |
 | 83 | [`tools-api`](demo-83-tools-api/README.md)                        | Run a build, or a published program, inside another program's JVM            | `java build/Demo.java`            |
 | 84 | [`jbang`](demo-84-jbang/README.md)                                | A build written as a JBang script, on the engine of its checkout             | `jbang build/Demo.java`           |
+| 85 | [`module-defaults`](demo-85-module-defaults/README.md)            | Name the release and the versions of every module once, per profile          | `java build/jenesis/Execute.java` |
 
 ## 1. A single Maven project - [`java-pom`](demo-01-java-pom/README.md)
 
@@ -1382,3 +1383,17 @@ The repository's `jbang-catalog.json` offers the released commands the same way,
 without a script: `jbang jenesis-make@jenesis/jenesis` builds the project in the
 current folder, `jenesis-exec@jenesis/jenesis` builds and runs it, and
 `jpx@jenesis/jenesis` runs a published program.
+
+## 67. What every module has in common - [`module-defaults`](demo-85-module-defaults/README.md)
+
+A build of many modules repeats the same tags in each `module-info.java`.
+`module-defaults` names them once, in `jenesis.properties`:
+
+    jenesis.project.release=21
+    jenesis.dependency.boms=pin-stable.properties
+
+Every module compiles for that release and resolves the versions of that file, unless
+it declares its own: a `@jenesis.release` replaces the setting, and a `@jenesis.bom`
+is imported after it, so that it wins. `jenesis.dependency.signatures` does the same
+for `@jenesis.signature` lists. The demo's `next` profile names a newer release and
+another file, which moves the whole build to both without a change to any module.
