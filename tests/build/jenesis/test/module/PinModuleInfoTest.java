@@ -1465,7 +1465,7 @@ public class PinModuleInfoTest {
     }
 
     @Test
-    public void declares_the_release_ahead_of_the_pins() throws IOException {
+    public void declares_the_release_ahead_of_the_other_tags() throws IOException {
         Path file = root.resolve("module-info.java");
         Files.writeString(file, """
                 /**
@@ -1482,8 +1482,8 @@ public class PinModuleInfoTest {
                 /**
                  * A module.
                  *
-                 * @jenesis.main foo.Main
                  * @jenesis.release 25
+                 * @jenesis.main foo.Main
                  * @jenesis.pin bar 1.0
                  */
                 module foo {
@@ -1553,6 +1553,43 @@ public class PinModuleInfoTest {
         assertThat(run(file, pin -> pin.release("25"))).isEqualTo("""
                 /// A module.
                 /// @jenesis.release 25
+                module foo {
+                }
+                """);
+    }
+
+    @Test
+    public void declares_the_release_ahead_of_a_tag_that_opens_the_comment() throws IOException {
+        Path file = root.resolve("module-info.java");
+        Files.writeString(file, """
+                /** @jenesis.main foo.Main */
+                module foo {
+                }
+                """);
+        assertThat(run(file, pin -> pin.release("25"))).isEqualTo("""
+                /**
+                 * @jenesis.release 25
+                 * @jenesis.main foo.Main */
+                module foo {
+                }
+                """);
+    }
+
+    @Test
+    public void declares_the_release_ahead_of_a_tag_that_opens_the_comment_and_the_pins_after_it() throws IOException {
+        Path file = root.resolve("module-info.java");
+        Files.writeString(file, """
+                /** @jenesis.main foo.Main */
+                module foo {
+                }
+                """);
+        writeResolved(Map.of("module/bar", "1.0"));
+        assertThat(run(file, pin -> pin.release("25"))).isEqualTo("""
+                /**
+                 * @jenesis.release 25
+                 * @jenesis.main foo.Main
+                 * @jenesis.pin bar 1.0
+                 */
                 module foo {
                 }
                 """);
