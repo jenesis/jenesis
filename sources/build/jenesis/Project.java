@@ -802,7 +802,7 @@ public record Project(
                       skill/tags       pins, BOMs, aliases, layers, agents, native access, signatures
                       skill/tools      a file in a module switches a tool on: tests, quality, generators
                       skill/settings   the configuration selector, where settings live, the useful ones
-                      skill/execute    Execute runs the main class; ToolProvider services, @<file>
+                      skill/execute    Execute runs the main class, jpx a released program or a source file
                       skill/pinning    versions, checksums, signatures, and when to offer them
                       skill/plugins    jenesis.plugins.properties, its hook points, inputs and arguments
                       skill/extend     write a plugin for what nothing built in does
@@ -849,10 +849,15 @@ public record Project(
                     JDK matches; the jenesis command names its jenesis-jdk there, for the run it starts,
                     where SDKMAN, mise or Scoop installed it, and that calls the tool back.
 
+                    -Djenesis.make.mode picks what the engine runs as: daemon, the default, a JVM kept
+                    warm between builds; compiled, a JVM per build, as a build that publishes a release
+                    or runs in a container takes unless a mode is set; aot, the same from an
+                    ahead-of-time cache; source, from the sources each time; and native, a native image
+                    that Make compiles once it has traced a build. native needs Make to run on a GraalVM
+                    holding native-image, and a build reaching what the traced one did not fails.
+
                     A project with its own entry point calls `new Make("build.Demo").run(selectors)`,
-                    which returns the status to exit with. For a GraalVM native launcher, read the
-                    documentation: it needs reachability metadata captured from a real build, a JDK
-                    on PATH, and it cannot load foreign build modules.
+                    which returns the status to exit with.
 
                     The overview and the other pages: java build/jenesis/Make.java skill/start
                     """;
@@ -2601,8 +2606,8 @@ public record Project(
 
                     Two namespaces, split by who reads them. `jenesis.make.*` belongs to the entry
                     point: where the project is (root), which profiles to layer (profiles), where
-                    the user-global file lives (global), and how the engine is compiled and reused
-                    (compile, classes, daemon, aot). `jenesis.toolchain.*` is read there too, to pick the
+                    the user-global file lives (global), how the engine runs (mode) and where its
+                    classes land (classes). `jenesis.toolchain.*` is read there too, to pick the
                     JDK the build runs on. `jenesis.project.*` belongs to the build itself.
                     Only -Djenesis.make.root can say where the project is - a properties file cannot,
                     because the root is what locates that file. Likewise only -Djenesis.make.global
@@ -2697,6 +2702,24 @@ public record Project(
 
                     A jar the JVM refuses is no jar the build can repair: the fix is a tag, a process
                     file, or the dependency itself.
+
+                    ## Run a released program, or one source file
+
+                      jpx <module>[@<version>][/<main-class>] [args...]
+                      jpx <groupId>:<artifactId>[@<version>][/<main-class>] [args...]
+                      jpx <file>.java [args...]
+
+                    jpx builds no project: it installs the closure of what it is named below
+                    ~/.jenesis/jpx and runs it, a module on the module path and a Maven coordinate on
+                    the class path; java build/jenesis/Jpx.java is the same command. A source file runs
+                    as java runs one, over the modules that it and the source files it refers to name in
+                    `import module`, and @jenesis.pin lines in the comment of its main method fix their
+                    versions. --pin prints the command that repeats a run, its version and --hash
+                    included, in place of running it. --compile keeps the classes of a source file until
+                    it changes, and --aot an ahead-of-time cache of what a run loads, for the next to
+                    start faster. demo-82-jpx shows each.
+
+                    ## Inside another program
 
                     To run a build, or a published program, inside your own JVM rather than as a
                     process of its own, the same three commands are java.util.spi.ToolProvider
