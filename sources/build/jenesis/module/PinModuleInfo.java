@@ -31,6 +31,7 @@ public class PinModuleInfo implements BuildStep {
     private final boolean checksum;
     private final boolean flatten;
     private final Retain retain;
+    private final String release;
     private final String exported;
     private final SequencedSet<String> exportedGroups;
     private final transient Consumer<String> printing;
@@ -45,6 +46,7 @@ public class PinModuleInfo implements BuildStep {
                 true,
                 false,
                 Retain.GROUPS,
+                null,
                 null,
                 new LinkedHashSet<>(List.of("main")),
                 Pinning.permits(),
@@ -75,6 +77,7 @@ public class PinModuleInfo implements BuildStep {
                           boolean checksum,
                           boolean flatten,
                           Retain retain,
+                          String release,
                           String exported,
                           SequencedSet<String> exportedGroups,
                           Permits permits,
@@ -89,6 +92,7 @@ public class PinModuleInfo implements BuildStep {
         this.checksum = checksum;
         this.flatten = flatten;
         this.retain = retain;
+        this.release = release;
         this.exported = exported;
         this.exportedGroups = exportedGroups;
         this.printing = printing;
@@ -96,35 +100,156 @@ public class PinModuleInfo implements BuildStep {
     }
 
     public PinModuleInfo permits(Permits permits) {
-        return new PinModuleInfo(prefix, path, moduleInfoFiles, hashFunction, platform, checksum, flatten, retain, exported, exportedGroups, permits, printing, palette);
+        return new PinModuleInfo(prefix,
+                path,
+                moduleInfoFiles,
+                hashFunction,
+                platform,
+                checksum,
+                flatten,
+                retain,
+                release,
+                exported,
+                exportedGroups,
+                permits,
+                printing,
+                palette);
     }
 
     public PinModuleInfo platform(Platform platform) {
-        return new PinModuleInfo(prefix, path, moduleInfoFiles, hashFunction, platform, checksum, flatten, retain, exported, exportedGroups, permits, printing, palette);
+        return new PinModuleInfo(prefix,
+                path,
+                moduleInfoFiles,
+                hashFunction,
+                platform,
+                checksum,
+                flatten,
+                retain,
+                release,
+                exported,
+                exportedGroups,
+                permits,
+                printing,
+                palette);
     }
 
     public PinModuleInfo checksum(boolean checksum) {
-        return new PinModuleInfo(prefix, path, moduleInfoFiles, hashFunction, platform, checksum, flatten, retain, exported, exportedGroups, permits, printing, palette);
+        return new PinModuleInfo(prefix,
+                path,
+                moduleInfoFiles,
+                hashFunction,
+                platform,
+                checksum,
+                flatten,
+                retain,
+                release,
+                exported,
+                exportedGroups,
+                permits,
+                printing,
+                palette);
     }
 
     public PinModuleInfo flatten(boolean flatten) {
-        return new PinModuleInfo(prefix, path, moduleInfoFiles, hashFunction, platform, checksum, flatten, retain, exported, exportedGroups, permits, printing, palette);
+        return new PinModuleInfo(prefix,
+                path,
+                moduleInfoFiles,
+                hashFunction,
+                platform,
+                checksum,
+                flatten,
+                retain,
+                release,
+                exported,
+                exportedGroups,
+                permits,
+                printing,
+                palette);
     }
 
     public PinModuleInfo retain(Retain retain) {
-        return new PinModuleInfo(prefix, path, moduleInfoFiles, hashFunction, platform, checksum, flatten, retain, exported, exportedGroups, permits, printing, palette);
+        return new PinModuleInfo(prefix,
+                path,
+                moduleInfoFiles,
+                hashFunction,
+                platform,
+                checksum,
+                flatten,
+                retain,
+                release,
+                exported,
+                exportedGroups,
+                permits,
+                printing,
+                palette);
+    }
+
+    public PinModuleInfo release(String release) {
+        return new PinModuleInfo(prefix,
+                path,
+                moduleInfoFiles,
+                hashFunction,
+                platform,
+                checksum,
+                flatten,
+                retain,
+                release,
+                exported,
+                exportedGroups,
+                permits,
+                printing,
+                palette);
     }
 
     public PinModuleInfo exported(String exported) {
-        return new PinModuleInfo(prefix, path, moduleInfoFiles, hashFunction, platform, checksum, flatten, retain, exported, exportedGroups, permits, printing, palette);
+        return new PinModuleInfo(prefix,
+                path,
+                moduleInfoFiles,
+                hashFunction,
+                platform,
+                checksum,
+                flatten,
+                retain,
+                release,
+                exported,
+                exportedGroups,
+                permits,
+                printing,
+                palette);
     }
 
     public PinModuleInfo exportedGroups(SequencedSet<String> exportedGroups) {
-        return new PinModuleInfo(prefix, path, moduleInfoFiles, hashFunction, platform, checksum, flatten, retain, exported, exportedGroups, permits, printing, palette);
+        return new PinModuleInfo(prefix,
+                path,
+                moduleInfoFiles,
+                hashFunction,
+                platform,
+                checksum,
+                flatten,
+                retain,
+                release,
+                exported,
+                exportedGroups,
+                permits,
+                printing,
+                palette);
     }
 
     public PinModuleInfo printing(Consumer<String> printing, Palette palette) {
-        return new PinModuleInfo(prefix, path, moduleInfoFiles, hashFunction, platform, checksum, flatten, retain, exported, exportedGroups, permits, printing, palette);
+        return new PinModuleInfo(prefix,
+                path,
+                moduleInfoFiles,
+                hashFunction,
+                platform,
+                checksum,
+                flatten,
+                retain,
+                release,
+                exported,
+                exportedGroups,
+                permits,
+                printing,
+                palette);
     }
 
     private static boolean checksumFrom(Environment environment) {
@@ -237,7 +362,7 @@ public class PinModuleInfo implements BuildStep {
         Predicate<String> retained = retain.retains(groups);
         for (Path file : moduleInfoFiles) {
             SequencedSet<String> carried = new TreeSet<>();
-            updateModuleInfo(file, entries, closure.sequencedKeySet(), covered, internal, retained, references, flatten, platform, carried);
+            updateModuleInfo(file, entries, closure.sequencedKeySet(), covered, internal, retained, references, flatten, platform, release, carried);
             if (printing != null && !carried.isEmpty()) {
                 printing.accept("%s%-11s%s %s".formatted(
                         palette.warning(),
@@ -399,6 +524,7 @@ public class PinModuleInfo implements BuildStep {
                                          SequencedMap<String, String> references,
                                          boolean flatten,
                                          Platform platform,
+                                         String release,
                                          SequencedSet<String> carried) throws IOException {
         String existing = Files.readString(file);
         Located located = locate(file, existing);
@@ -408,11 +534,11 @@ public class PinModuleInfo implements BuildStep {
         Comment comment = located.comment();
         String updated;
         if (comment == null) {
-            if (entries.isEmpty()) {
+            if (entries.isEmpty() && release == null) {
                 return;
             }
             updated = existing.substring(0, located.moduleStart())
-                    + renderJavadoc(entries)
+                    + renderJavadoc(entries, release)
                     + "\n"
                     + existing.substring(located.moduleStart());
         } else {
@@ -427,6 +553,7 @@ public class PinModuleInfo implements BuildStep {
                             references,
                             flatten,
                             platform,
+                            comment.tags().stream().anyMatch(tag -> tag.name().equals("jenesis.release")) ? null : release,
                             carried)
                     + existing.substring(comment.end());
         }
@@ -505,6 +632,7 @@ public class PinModuleInfo implements BuildStep {
                                          SequencedMap<String, String> references,
                                          boolean flatten,
                                          Platform platform,
+                                         String release,
                                          SequencedSet<String> carried) {
         List<String> lines = new ArrayList<>(List.of(javadoc.split("\\n", -1)));
         int opening = prefix.indexOf("/**");
@@ -590,12 +718,24 @@ public class PinModuleInfo implements BuildStep {
         }
         regenerated.addAll(covered);
         SequencedMap<String, String> merged = new TreeMap<>();
-        int insertAt = -1;
+        int insertAt = -1, first = release == null ? -1 : located.stream()
+                .filter(tag -> tag.name().startsWith("jenesis."))
+                .mapToInt(Tag::line)
+                .min()
+                .orElse(-1);
         List<String> kept = new ArrayList<>();
         for (int lineIndex = 0; lineIndex < lines.size(); lineIndex++) {
             Tag tag = pinTags.get(lineIndex);
-            if (tag != null && !guarded.containsKey(expand(tag.token()))) {
+            if (lineIndex == first) {
                 if (lineIndex == 0 && opening >= 0) {
+                    kept.add(prefix.stripTrailing());
+                    String line = lines.getFirst();
+                    lines.set(0, line.length() > prefix.length() ? continuation + line.substring(prefix.length()) : null);
+                }
+                kept.add(continuation + "@jenesis.release " + release);
+            }
+            if (tag != null && !guarded.containsKey(expand(tag.token()))) {
+                if (lineIndex == 0 && opening >= 0 && kept.isEmpty()) {
                     kept.add(prefix.stripTrailing());
                 }
                 if (insertAt < 0) {
@@ -625,8 +765,23 @@ public class PinModuleInfo implements BuildStep {
             merged.put(entry.getKey(), entry.getValue());
         }
         List<String> tags = new ArrayList<>();
+        if (release != null && first < 0) {
+            tags.add(continuation + "@jenesis.release " + release);
+        }
         for (Map.Entry<String, String> entry : merged.entrySet()) {
             tags.add(continuation + "@jenesis.pin " + Resolver.pinToken(entry.getKey()) + " " + entry.getValue());
+        }
+        int closing = tags.isEmpty()
+                || lines.isEmpty()
+                || insertAt < lines.size()
+                || continuation.stripLeading().startsWith("///")
+                ? -1
+                : lines.getLast().indexOf("*/");
+        if (closing >= 0) {
+            String last = lines.removeLast();
+            tags.addFirst(last.substring(0, closing).stripTrailing());
+            tags.add(continuation.substring(0, Math.max(continuation.indexOf('*'), 0)) + last.substring(closing));
+            insertAt = lines.size();
         }
         lines.addAll(insertAt, tags);
         return String.join("\n", lines);
@@ -715,8 +870,11 @@ public class PinModuleInfo implements BuildStep {
         return ModuleInfoParser.expand("main", "jenesis.pin", token);
     }
 
-    private static String renderJavadoc(SequencedMap<String, String> entries) {
+    private static String renderJavadoc(SequencedMap<String, String> entries, String release) {
         StringBuilder sb = new StringBuilder("/**\n");
+        if (release != null) {
+            sb.append(" * @jenesis.release ").append(release).append("\n");
+        }
         for (Map.Entry<String, String> entry : entries.entrySet()) {
             sb.append(" * @jenesis.pin ").append(Resolver.pinToken(entry.getKey())).append(" ").append(entry.getValue()).append("\n");
         }

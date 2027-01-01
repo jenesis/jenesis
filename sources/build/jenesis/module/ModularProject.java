@@ -54,6 +54,9 @@ public class ModularProject implements BuildExecutorModule {
     private final SequencedSet<Path> signatures;
     private final int segments;
     private final boolean maven;
+    private final String release;
+    private final SequencedSet<String> bomImports;
+    private final SequencedSet<String> signatureImports;
     private final Consumer<String> printing;
     private final Palette palette;
 
@@ -69,15 +72,36 @@ public class ModularProject implements BuildExecutorModule {
                 MavenModuleRepository.segments(),
                 true,
                 null,
+                Collections.emptyNavigableSet(),
+                Collections.emptyNavigableSet(),
+                null,
                 Palette.NONE);
     }
 
     public static ModularProject ofEnvironment(Environment environment, String prefix, Path root) {
         ModularProject project = new ModularProject(prefix, root).platform(Platform.ofEnvironment(environment))
                 .printing(environment.flag("print.progress", true, Setting.PROJECT) ? environment.out() : null,
-                        Palette.ofEnvironment(environment));
+                        Palette.ofEnvironment(environment))
+                .bomImports(imports(environment, "dependency.boms", "pin-"))
+                .signatureImports(imports(environment, "dependency.signatures", "signature-"));
         Integer segments = environment.numberOrNull("maven.segments", Setting.PROJECT);
         return segments == null ? project : project.segments(segments);
+    }
+
+    private static SequencedSet<String> imports(Environment environment, String key, String prefix) {
+        SequencedSet<String> imports = new LinkedHashSet<>();
+        List<String> entries = environment.entries(key, Setting.PROJECT);
+        for (String entry : entries == null ? List.<String>of() : entries) {
+            int slash = entry.indexOf('/');
+            String name = entry.substring(slash + 1);
+            if (slash == 0 || name.indexOf('/') >= 0 || !name.startsWith(prefix) || !name.endsWith(".properties")) {
+                throw new IllegalArgumentException("jenesis." + key + " names " + entry + ": expected [<group>/]"
+                        + prefix + "<name>.properties, a file of a location of jenesis.project."
+                        + key.substring(key.indexOf('.') + 1));
+            }
+            imports.add(entry);
+        }
+        return imports;
     }
 
     private ModularProject(String group,
@@ -90,6 +114,9 @@ public class ModularProject implements BuildExecutorModule {
                            SequencedSet<Path> signatures,
                            int segments,
                            boolean maven,
+                           String release,
+                           SequencedSet<String> bomImports,
+                           SequencedSet<String> signatureImports,
                            Consumer<String> printing,
                            Palette palette) {
         this.group = group;
@@ -102,36 +129,137 @@ public class ModularProject implements BuildExecutorModule {
         this.signatures = signatures;
         this.segments = segments;
         this.maven = maven;
+        this.release = release;
+        this.bomImports = bomImports;
+        this.signatureImports = signatureImports;
         this.printing = printing;
         this.palette = palette;
     }
 
     public ModularProject printing(Consumer<String> printing, Palette palette) {
-        return new ModularProject(group, prefix, root, filter, modular, platform, boms, signatures, segments, maven, printing, palette);
+        return new ModularProject(group,
+                prefix,
+                root,
+                filter,
+                modular,
+                platform,
+                boms,
+                signatures,
+                segments,
+                maven,
+                release,
+                bomImports,
+                signatureImports,
+                printing,
+                palette);
     }
 
     public ModularProject group(String group) {
-        return new ModularProject(group, prefix, root, filter, modular, platform, boms, signatures, segments, maven, printing, palette);
+        return new ModularProject(group,
+                prefix,
+                root,
+                filter,
+                modular,
+                platform,
+                boms,
+                signatures,
+                segments,
+                maven,
+                release,
+                bomImports,
+                signatureImports,
+                printing,
+                palette);
     }
 
     public ModularProject filter(Predicate<Path> filter) {
-        return new ModularProject(group, prefix, root, filter, modular, platform, boms, signatures, segments, maven, printing, palette);
+        return new ModularProject(group,
+                prefix,
+                root,
+                filter,
+                modular,
+                platform,
+                boms,
+                signatures,
+                segments,
+                maven,
+                release,
+                bomImports,
+                signatureImports,
+                printing,
+                palette);
     }
 
     public ModularProject modular(boolean modular) {
-        return new ModularProject(group, prefix, root, filter, modular, platform, boms, signatures, segments, maven, printing, palette);
+        return new ModularProject(group,
+                prefix,
+                root,
+                filter,
+                modular,
+                platform,
+                boms,
+                signatures,
+                segments,
+                maven,
+                release,
+                bomImports,
+                signatureImports,
+                printing,
+                palette);
     }
 
     public ModularProject platform(Platform platform) {
-        return new ModularProject(group, prefix, root, filter, modular, platform, boms, signatures, segments, maven, printing, palette);
+        return new ModularProject(group,
+                prefix,
+                root,
+                filter,
+                modular,
+                platform,
+                boms,
+                signatures,
+                segments,
+                maven,
+                release,
+                bomImports,
+                signatureImports,
+                printing,
+                palette);
     }
 
     public ModularProject boms(SequencedSet<Path> boms) {
-        return new ModularProject(group, prefix, root, filter, modular, platform, boms, signatures, segments, maven, printing, palette);
+        return new ModularProject(group,
+                prefix,
+                root,
+                filter,
+                modular,
+                platform,
+                boms,
+                signatures,
+                segments,
+                maven,
+                release,
+                bomImports,
+                signatureImports,
+                printing,
+                palette);
     }
 
     public ModularProject signatures(SequencedSet<Path> signatures) {
-        return new ModularProject(group, prefix, root, filter, modular, platform, boms, signatures, segments, maven, printing, palette);
+        return new ModularProject(group,
+                prefix,
+                root,
+                filter,
+                modular,
+                platform,
+                boms,
+                signatures,
+                segments,
+                maven,
+                release,
+                bomImports,
+                signatureImports,
+                printing,
+                palette);
     }
 
     public ModularProject segments(int segments) {
@@ -145,12 +273,87 @@ public class ModularProject implements BuildExecutorModule {
                 signatures,
                 MavenModuleRepository.checkedSegments(segments),
                 maven,
+                release,
+                bomImports,
+                signatureImports,
                 printing,
                 palette);
     }
 
     public ModularProject maven(boolean maven) {
-        return new ModularProject(group, prefix, root, filter, modular, platform, boms, signatures, segments, maven, printing, palette);
+        return new ModularProject(group,
+                prefix,
+                root,
+                filter,
+                modular,
+                platform,
+                boms,
+                signatures,
+                segments,
+                maven,
+                release,
+                bomImports,
+                signatureImports,
+                printing,
+                palette);
+    }
+
+    public ModularProject release(String release) {
+        if (release != null && !ModuleInfoParser.RELEASE.matcher(release).matches()) {
+            throw new IllegalArgumentException("jenesis.project.release is " + release + ": expected <release> or"
+                    + " <release>-preview, as 25 or 25-preview");
+        }
+        return new ModularProject(group,
+                prefix,
+                root,
+                filter,
+                modular,
+                platform,
+                boms,
+                signatures,
+                segments,
+                maven,
+                release,
+                bomImports,
+                signatureImports,
+                printing,
+                palette);
+    }
+
+    public ModularProject bomImports(SequencedSet<String> bomImports) {
+        return new ModularProject(group,
+                prefix,
+                root,
+                filter,
+                modular,
+                platform,
+                boms,
+                signatures,
+                segments,
+                maven,
+                release,
+                bomImports,
+                signatureImports,
+                printing,
+                palette);
+    }
+
+    public ModularProject signatureImports(SequencedSet<String> signatureImports) {
+        return new ModularProject(group,
+                prefix,
+                root,
+                filter,
+                modular,
+                platform,
+                boms,
+                signatures,
+                segments,
+                maven,
+                release,
+                bomImports,
+                signatureImports,
+                printing,
+                palette);
     }
 
     public static BuildExecutorModule make(Environment environment,
@@ -169,6 +372,7 @@ public class ModularProject implements BuildExecutorModule {
                 Collections.emptyNavigableSet(),
                 Collections.emptyNavigableSet(),
                 Collections.emptyNavigableSet(),
+                null,
                 assembler);
     }
 
@@ -185,10 +389,11 @@ public class ModularProject implements BuildExecutorModule {
                                            SequencedSet<Path> spdx,
                                            SequencedSet<Path> boms,
                                            SequencedSet<Path> signatures,
+                                           String release,
                                            MultiProjectAssembler<? super ModularModuleDescriptor> assembler) {
         Dependencies dependencyModule = Dependencies.ofEnvironment(environment, repositories, resolvers);
         return new MultiProjectModule(ModularProject.ofEnvironment(environment, prefix, root)
-                .group(group).filter(filter).modular(modular).maven(maven).boms(boms).signatures(signatures),
+                .group(group).filter(filter).modular(modular).maven(maven).boms(boms).signatures(signatures).release(release),
                 identity -> Optional.of(identity.substring(0, identity.indexOf('/'))),
                 _ -> (name, dependencies, arguments) -> {
                     Path location = MultiProjectModule.location(root, arguments);
@@ -278,7 +483,10 @@ public class ModularProject implements BuildExecutorModule {
                 platform,
                 Runtime.version().feature(),
                 MavenModuleRepository.segments(),
-                true);
+                true,
+                null,
+                Collections.emptyNavigableSet(),
+                Collections.emptyNavigableSet());
     }
 
     private record Coordinates(String prefix) implements BuildStep {
@@ -305,7 +513,10 @@ public class ModularProject implements BuildExecutorModule {
                              Platform platform,
                              int feature,
                              int segments,
-                             boolean maven) implements BuildStep {
+                             boolean maven,
+                             String defaultRelease,
+                             SequencedSet<String> bomImports,
+                             SequencedSet<String> signatureImports) implements BuildStep {
 
         @Override
         public CompletionStage<BuildStepResult> apply(Executor executor,
@@ -513,7 +724,8 @@ public class ModularProject implements BuildExecutorModule {
                 }
                 overrides.store(context.next().resolve(BuildStep.OVERRIDES));
             }
-            boolean preview = info.release() != null && info.release().endsWith("-preview");
+            String release = info.release() == null ? defaultRelease : info.release();
+            boolean preview = release != null && release.endsWith("-preview");
             if (!targets.isEmpty() || !info.overrides().isEmpty() || !info.layers().isEmpty() || !named.isEmpty() || preview) {
                 Manifest manifest = new Manifest();
                 manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
@@ -522,7 +734,7 @@ public class ModularProject implements BuildExecutorModule {
                 }
                 if (preview) {
                     manifest.getMainAttributes().putValue(PathPlacement.PREVIEW,
-                            info.release().substring(0, info.release().length() - "-preview".length()));
+                            release.substring(0, release.length() - "-preview".length()));
                 }
                 if (!targets.isEmpty()) {
                     List<String> declarations = new ArrayList<>();
@@ -581,9 +793,13 @@ public class ModularProject implements BuildExecutorModule {
                 versions.forEach(properties::setProperty);
                 properties.store(context.next().resolve(BuildStep.VERSIONS));
             }
-            if (!info.signatures().isEmpty()) {
+            SequencedMap<String, String> signatures = new TreeMap<>(info.signatures());
+            for (String imported : signatureImports) {
+                signatures.putIfAbsent(imported.indexOf('/') < 0 ? group + "/" + imported : imported, "");
+            }
+            if (!signatures.isEmpty()) {
                 SequencedMap<String, SequencedSet<String>> declaredKeys = new TreeMap<>();
-                for (Map.Entry<String, String> entry : info.signatures().entrySet()) {
+                for (Map.Entry<String, String> entry : signatures.entrySet()) {
                     int slash = entry.getKey().indexOf('/');
                     String name = entry.getKey().substring(slash + 1);
                     if (!entry.getValue().isEmpty()
@@ -639,12 +855,22 @@ public class ModularProject implements BuildExecutorModule {
                         properties.setProperty(fingerprint, String.join(" ", tokens)));
                 properties.store(context.next().resolve(BuildStep.SIGNATURES));
             }
-            SequencedMap<String, String> declared = new LinkedHashMap<>(info.boms());
+            SequencedMap<String, String> declared = new LinkedHashMap<>();
+            for (String imported : bomImports) {
+                String key = imported.indexOf('/') < 0 ? group + "/" + imported : imported;
+                if (!info.boms().containsKey(key)) {
+                    declared.put(key, "");
+                }
+            }
+            declared.putAll(info.boms());
             for (Map.Entry<String, SequencedMap<String, String>> variant : info.bomVariants().entrySet()) {
                 String selected = platform.select(variant.getKey(),
                         declared.get(variant.getKey()),
                         variant.getValue());
                 if (selected != null) {
+                    if (!info.boms().containsKey(variant.getKey())) {
+                        declared.remove(variant.getKey());
+                    }
                     declared.put(variant.getKey(), selected);
                 }
             }
@@ -671,7 +897,8 @@ public class ModularProject implements BuildExecutorModule {
                         }
                     }
                     if (file == null) {
-                        throw new IllegalArgumentException("Local BOM not found: " + entry.getKey());
+                        throw new IllegalArgumentException("Local BOM not found: " + entry.getKey()
+                                + " - no location of jenesis.project.boms holds " + name);
                     }
                     boms.setProperty("file/" + entry.getKey(), "");
                     Dependencies.bomEntries(SequencedProperties.ofFiles(file),
@@ -682,13 +909,13 @@ public class ModularProject implements BuildExecutorModule {
                 }
                 boms.store(context.next().resolve(BuildStep.BOMS));
             }
-            Javac.writeRelease(context.next(), info.release(), feature);
+            Javac.writeRelease(context.next(), release, feature);
             SequencedProperties module = new SequencedProperties();
             module.setProperty("path", path);
             module.setProperty("module", info.coordinate());
             module.setProperty("modular", Boolean.toString(modular));
-            if (info.release() != null) {
-                module.setProperty("release", info.release());
+            if (release != null) {
+                module.setProperty("release", release);
             }
             if (info.testOf() != null) {
                 module.setProperty("test", info.testOf());
@@ -835,7 +1062,10 @@ public class ModularProject implements BuildExecutorModule {
                             platform,
                             Runtime.version().feature(),
                             segments,
-                            maven), manifestDeps);
+                            maven,
+                            release,
+                            bomImports,
+                            signatureImports), manifestDeps);
                     module.addStep(COORDINATES, new Coordinates(prefix), MANIFESTS);
                     module.addStep(WARNINGS, new Warnings(arguments -> {
                         SequencedProperties properties;
@@ -847,7 +1077,8 @@ public class ModularProject implements BuildExecutorModule {
                         SequencedMap<String, String> warnings = new LinkedHashMap<>();
                         if (properties.value("release") == null) {
                             warnings.put(("%s compiles for release %d, the JDK the build runs on, as %s declares no"
-                                    + " @jenesis.release - @jenesis.release sets it")
+                                    + " @jenesis.release - @jenesis.release sets it, which pin adds, or jenesis.project.release for"
+                                    + " every module")
                                     .formatted(properties.getProperty("module"),
                                             Runtime.version().feature(),
                                             Path.of(properties.getProperty("path")).resolve("module-info.java")),

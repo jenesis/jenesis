@@ -37,9 +37,9 @@ the module coordinate a Maven BOM cannot express and the hashed artifact:
 
 The location of file BOMs is fixed per project (`-Djenesis.project.boms=<paths>`
 or the `boms(...)` builder method to relocate; multiple locations are searched
-in order, first hit wins) and deliberately not profile-resolved, so every
-build sees the same BOMs. Should several BOMs pin the same coordinate, the
-last declared wins - broad curation first, local refinement last.
+in order, first hit wins) and not profile-resolved, so a module that names a
+file sees the same BOM in every build. Should several BOMs pin the same
+coordinate, the last declared wins - broad curation first, local refinement last.
 
 Why the Maven BOM needs pins and the properties BOM does not
 ------------------------------------------------------------

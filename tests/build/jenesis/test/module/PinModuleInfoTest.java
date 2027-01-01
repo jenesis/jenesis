@@ -1447,4 +1447,151 @@ public class PinModuleInfoTest {
                 .doesNotContain("@jenesis.bom");
         assertThat(result).contains("/// A module documented in Markdown.");
     }
+
+    @Test
+    public void declares_the_release_of_a_module_without_a_comment() throws IOException {
+        Path file = root.resolve("module-info.java");
+        Files.writeString(file, """
+                module foo {
+                }
+                """);
+        assertThat(run(file, pin -> pin.release("25"))).isEqualTo("""
+                /**
+                 * @jenesis.release 25
+                 */
+                module foo {
+                }
+                """);
+    }
+
+    @Test
+    public void declares_the_release_ahead_of_the_other_tags() throws IOException {
+        Path file = root.resolve("module-info.java");
+        Files.writeString(file, """
+                /**
+                 * A module.
+                 *
+                 * @jenesis.main foo.Main
+                 * @jenesis.pin bar 0.9
+                 */
+                module foo {
+                }
+                """);
+        writeResolved(Map.of("module/bar", "1.0"));
+        assertThat(run(file, pin -> pin.release("25"))).isEqualTo("""
+                /**
+                 * A module.
+                 *
+                 * @jenesis.release 25
+                 * @jenesis.main foo.Main
+                 * @jenesis.pin bar 1.0
+                 */
+                module foo {
+                }
+                """);
+    }
+
+    @Test
+    public void keeps_the_release_a_module_declares() throws IOException {
+        Path file = root.resolve("module-info.java");
+        Files.writeString(file, """
+                /**
+                 * @jenesis.release 17
+                 */
+                module foo {
+                }
+                """);
+        writeResolved(Map.of("module/bar", "1.0"));
+        assertThat(run(file, pin -> pin.release("25"))).isEqualTo("""
+                /**
+                 * @jenesis.release 17
+                 * @jenesis.pin bar 1.0
+                 */
+                module foo {
+                }
+                """);
+    }
+
+    @Test
+    public void adds_no_release_where_none_is_handed() throws IOException {
+        Path file = root.resolve("module-info.java");
+        Files.writeString(file, """
+                module foo {
+                }
+                """);
+        assertThat(run(file, pin -> pin.release(null))).isEqualTo("""
+                module foo {
+                }
+                """);
+    }
+
+    @Test
+    public void opens_a_comment_of_one_line_to_declare_the_release() throws IOException {
+        Path file = root.resolve("module-info.java");
+        Files.writeString(file, """
+                /** A module. */
+                module foo {
+                }
+                """);
+        assertThat(run(file, pin -> pin.release("25"))).isEqualTo("""
+                /** A module.
+                 * @jenesis.release 25
+                 */
+                module foo {
+                }
+                """);
+    }
+
+    @Test
+    public void declares_the_release_in_a_markdown_comment() throws IOException {
+        Path file = root.resolve("module-info.java");
+        Files.writeString(file, """
+                /// A module.
+                module foo {
+                }
+                """);
+        assertThat(run(file, pin -> pin.release("25"))).isEqualTo("""
+                /// A module.
+                /// @jenesis.release 25
+                module foo {
+                }
+                """);
+    }
+
+    @Test
+    public void declares_the_release_ahead_of_a_tag_that_opens_the_comment() throws IOException {
+        Path file = root.resolve("module-info.java");
+        Files.writeString(file, """
+                /** @jenesis.main foo.Main */
+                module foo {
+                }
+                """);
+        assertThat(run(file, pin -> pin.release("25"))).isEqualTo("""
+                /**
+                 * @jenesis.release 25
+                 * @jenesis.main foo.Main */
+                module foo {
+                }
+                """);
+    }
+
+    @Test
+    public void declares_the_release_ahead_of_a_tag_that_opens_the_comment_and_the_pins_after_it() throws IOException {
+        Path file = root.resolve("module-info.java");
+        Files.writeString(file, """
+                /** @jenesis.main foo.Main */
+                module foo {
+                }
+                """);
+        writeResolved(Map.of("module/bar", "1.0"));
+        assertThat(run(file, pin -> pin.release("25"))).isEqualTo("""
+                /**
+                 * @jenesis.release 25
+                 * @jenesis.main foo.Main
+                 * @jenesis.pin bar 1.0
+                 */
+                module foo {
+                }
+                """);
+    }
 }
