@@ -2765,10 +2765,20 @@ public record Project(
                     installed anew. Each
                     module resolves alone, so nothing makes them agree: pin/divergence reports every
                     coordinate the tree pins at more than one version, which is the signal that a
-                    shared version table is overdue. To start such a file, name it in
-                    jenesis.pin.file and import it with jenesis.dependency.boms: the first `pin`
-                    creates it, where any other build refuses a file that does not exist. Enforce
-                    coverage with -Djenesis.dependency.pin=strict, which fails a resolution reading a
+                    shared version table is overdue.
+
+                    For one version of each library across the project, name the file in
+                    jenesis.pin.bom instead, as a line of jenesis.properties:
+
+                      jenesis.pin.bom=build.jenesis/pin-project.properties
+
+                    `pin` then writes that file and a @jenesis.bom pin-project.properties line into
+                    every module-info.java, ahead of its own @jenesis.bom lines, which win over it,
+                    and drops the pins the file holds. A module without the line, as one added since,
+                    reads the file as a default until the next `pin`. The first `pin` creates the
+                    file, where any other build refuses a file that does not exist. jenesis.pin.file
+                    writes a file no declaration names, for jenesis.dependency.boms to import as the
+                    default of a profile, and the two are not set together. Enforce coverage with -Djenesis.dependency.pin=strict, which fails a resolution reading a
                     jar or a POM without a pinned checksum.
 
                     A pin never moves on its own. To update dependencies, name them, several at once:
@@ -3175,6 +3185,7 @@ public record Project(
                              String fileName,
                              BiFunction<String, Path, BuildStep> stepFactory,
                              Path file,
+                             boolean imported,
                              SequencedSet<String> groups,
                              SequencedSet<Path> provided,
                              HashDigestFunction hashFunction,
@@ -3190,7 +3201,8 @@ public record Project(
                                        String fileName,
                                        BiFunction<String, Path, BuildStep> stepFactory,
                                        HashDigestFunction hashFunction) {
-            Path file = environment.path("pin.file", Setting.CONFINED);
+            Path bom = PinFile.imported(environment);
+            Path file = bom == null ? environment.path("pin.file", Setting.CONFINED) : bom;
             List<String> entries = environment.entries("pin.provided", Setting.PROJECT);
             SequencedSet<Path> provided = new LinkedHashSet<>();
             if (entries != null) {
@@ -3203,6 +3215,7 @@ public record Project(
                                  fileName,
                                  stepFactory,
                                  file == null ? null : root.resolve(file).normalize(),
+                                 bom != null,
                                  new LinkedHashSet<>(groups == null ? List.of("main") : groups),
                                  provided,
                                  hashFunction,
@@ -3214,19 +3227,19 @@ public record Project(
         }
 
         PinModule file(Path file) {
-            return new PinModule(root, fileName, stepFactory, file, groups, provided, hashFunction, printing, palette, plugins, updates, reporting);
+            return new PinModule(root, fileName, stepFactory, file, imported, groups, provided, hashFunction, printing, palette, plugins, updates, reporting);
         }
 
         PinModule groups(SequencedSet<String> groups) {
-            return new PinModule(root, fileName, stepFactory, file, groups, provided, hashFunction, printing, palette, plugins, updates, reporting);
+            return new PinModule(root, fileName, stepFactory, file, imported, groups, provided, hashFunction, printing, palette, plugins, updates, reporting);
         }
 
         PinModule provided(SequencedSet<Path> provided) {
-            return new PinModule(root, fileName, stepFactory, file, groups, provided, hashFunction, printing, palette, plugins, updates, reporting);
+            return new PinModule(root, fileName, stepFactory, file, imported, groups, provided, hashFunction, printing, palette, plugins, updates, reporting);
         }
 
         PinModule plugins(ProjectPlugins plugins) {
-            return new PinModule(root, fileName, stepFactory, file, groups, provided, hashFunction, printing, palette, plugins, updates, reporting);
+            return new PinModule(root, fileName, stepFactory, file, imported, groups, provided, hashFunction, printing, palette, plugins, updates, reporting);
         }
 
         @Override
@@ -3282,7 +3295,7 @@ public record Project(
                 BuildStep step = stepFactory.apply(path, declaration);
                 buildExecutor.addStep("module-" + BuildExecutorModule.encodePath(path),
                         step instanceof PinModuleInfo pin
-                                ? file == null ? pin : pin.exported(file.getFileName().toString()).exportedGroups(groups)
+                                ? file == null ? pin : pin.exported(file.getFileName().toString()).exportedGroups(groups).imported(imported)
                                 : step,
                         Stream.concat((step instanceof PinModuleInfo ? inventories : built).stream(), checked.stream()));
             }
@@ -5011,9 +5024,13 @@ public record Project(
                 required.add(selector);
             }
         }
-        Path pinned = required.contains(PIN) || required.contains(PIN + "/file")
-                ? environment.path("pin.file", Setting.CONFINED)
-                : null;
+        Path pinned = null;
+        if (required.contains(PIN) || required.contains(PIN + "/file")) {
+            pinned = PinFile.imported(environment);
+            if (pinned == null) {
+                pinned = environment.path("pin.file", Setting.CONFINED);
+            }
+        }
         boolean started = pinned != null && !Files.exists(root.resolve(pinned)), completed = false;
         if (started) {
             Files.createDirectories(root.resolve(pinned).getParent());
@@ -5164,7 +5181,7 @@ public record Project(
                 pin.provided||Comma-separated pin files whose entries this one leaves out, where the version and hash are the same
                 pin.concurrency|(processor count)|Rewrite at most this many modules' pins at once; 0 is unbounded
                 pin.checksum|true|Record content checksums in the pins that the pin selector writes
-                pin.bom|keep|keep|flatten: whether pinning keeps BOM references or resolves them away
+                pin.bom|keep|keep|flatten|<path>: whether pinning keeps BOM references or resolves them away, or the pin-<name>.properties file of a location of jenesis.project.boms to write the pins of the jenesis.pin.groups to and to import into every module-info.java, which reads it as a default until pin adds the @jenesis.bom line; a file a project provides names only a folder inside the project
                 pin.retain|groups|groups|all|none: which pins no closure resolved a refresh keeps - those of groups it did not resolve, all, or none
                 pin.update||Comma-separated dependencies the pin selector updates with everything each brings in, every other pin held: each named as its pin is, <module>, <groupId>/<artifactId> or <group>/<repository>/<coordinate>, with @<version> for that version and without it for what an unpinned one resolves to; a pom.xml states its versions itself, so change one there and name it without a version; on the command line only
                 platform.<token>||true adds a platform token and false removes one, selecting guarded pins

@@ -34,6 +34,7 @@ public class PinModuleInfo implements BuildStep {
     private final String release;
     private final String exported;
     private final SequencedSet<String> exportedGroups;
+    private final boolean imported;
     private final transient Consumer<String> printing;
     private final transient Palette palette;
 
@@ -49,6 +50,7 @@ public class PinModuleInfo implements BuildStep {
                 null,
                 null,
                 new LinkedHashSet<>(List.of("main")),
+                false,
                 Pinning.permits(),
                 null,
                 Palette.NONE);
@@ -80,6 +82,7 @@ public class PinModuleInfo implements BuildStep {
                           String release,
                           String exported,
                           SequencedSet<String> exportedGroups,
+                          boolean imported,
                           Permits permits,
                           Consumer<String> printing,
                           Palette palette) {
@@ -95,6 +98,7 @@ public class PinModuleInfo implements BuildStep {
         this.release = release;
         this.exported = exported;
         this.exportedGroups = exportedGroups;
+        this.imported = imported;
         this.printing = printing;
         this.palette = palette;
     }
@@ -111,6 +115,7 @@ public class PinModuleInfo implements BuildStep {
                 release,
                 exported,
                 exportedGroups,
+                imported,
                 permits,
                 printing,
                 palette);
@@ -128,6 +133,7 @@ public class PinModuleInfo implements BuildStep {
                 release,
                 exported,
                 exportedGroups,
+                imported,
                 permits,
                 printing,
                 palette);
@@ -145,6 +151,7 @@ public class PinModuleInfo implements BuildStep {
                 release,
                 exported,
                 exportedGroups,
+                imported,
                 permits,
                 printing,
                 palette);
@@ -162,6 +169,7 @@ public class PinModuleInfo implements BuildStep {
                 release,
                 exported,
                 exportedGroups,
+                imported,
                 permits,
                 printing,
                 palette);
@@ -179,6 +187,7 @@ public class PinModuleInfo implements BuildStep {
                 release,
                 exported,
                 exportedGroups,
+                imported,
                 permits,
                 printing,
                 palette);
@@ -196,6 +205,7 @@ public class PinModuleInfo implements BuildStep {
                 release,
                 exported,
                 exportedGroups,
+                imported,
                 permits,
                 printing,
                 palette);
@@ -213,6 +223,7 @@ public class PinModuleInfo implements BuildStep {
                 release,
                 exported,
                 exportedGroups,
+                imported,
                 permits,
                 printing,
                 palette);
@@ -230,6 +241,25 @@ public class PinModuleInfo implements BuildStep {
                 release,
                 exported,
                 exportedGroups,
+                imported,
+                permits,
+                printing,
+                palette);
+    }
+
+    public PinModuleInfo imported(boolean imported) {
+        return new PinModuleInfo(prefix,
+                path,
+                moduleInfoFiles,
+                hashFunction,
+                platform,
+                checksum,
+                flatten,
+                retain,
+                release,
+                exported,
+                exportedGroups,
+                imported,
                 permits,
                 printing,
                 palette);
@@ -247,6 +277,7 @@ public class PinModuleInfo implements BuildStep {
                 release,
                 exported,
                 exportedGroups,
+                imported,
                 permits,
                 printing,
                 palette);
@@ -264,14 +295,8 @@ public class PinModuleInfo implements BuildStep {
     }
 
     private static boolean flattenFrom(Environment environment) {
-        String value = environment.getProperty("pin.bom", Setting.PROJECT);
-        if (value == null || value.equals("keep")) {
-            return false;
-        }
-        if (value.equals("flatten")) {
-            return true;
-        }
-        throw new IllegalArgumentException("Unknown pin BOM mode: " + value + " (expected keep or flatten)");
+        return PinFile.imported(environment) == null
+                && environment.value("pin.bom", "keep", Setting.PROJECT).equals("flatten");
     }
 
     @Override
@@ -305,8 +330,21 @@ public class PinModuleInfo implements BuildStep {
             throws IOException {
         Inventory.Inventories inventories = Inventory.Inventories.read(arguments.values());
         SequencedMap<String, Inventory.Dependency> closure = inventories.closure(path);
+        Set<String> groups = new HashSet<>();
+        for (Inventory.Dependency dependency : closure.values()) {
+            groups.add(dependency.group());
+        }
         Set<String> skipped = new HashSet<>();
-        if (exported != null) {
+        SequencedSet<String> imports = new LinkedHashSet<>();
+        if (imported) {
+            for (String named : exportedGroups) {
+                String group = named.equals("*") ? "main" : named;
+                if (group.equals("main") || groups.contains(group)) {
+                    skipped.add(group);
+                    imports.add(group.equals("main") ? exported : group + "/" + exported);
+                }
+            }
+        } else if (exported != null) {
             for (String imported : inventories.bomImports(path)) {
                 int slash = imported.indexOf('/');
                 String group = imported.substring(0, slash);
@@ -331,6 +369,15 @@ public class PinModuleInfo implements BuildStep {
             }
         }
         Set<String> covered = new HashSet<>();
+        SequencedMap<String, Inventory.Dependency> shared = new LinkedHashMap<>(closure);
+        shared.values().removeIf(dependency -> !skipped.contains(dependency.group()));
+        collectEntries(shared, internal, null).keySet().forEach(key -> covered.add(expand(key)));
+        for (Map.Entry<String, Inventory.Dependency> pom : inventories.poms(path).entrySet()) {
+            String group = pom.getValue().group();
+            if (skipped.contains(group)) {
+                covered.add(expand(group.equals("main") ? pom.getKey().substring("main/".length()) : pom.getKey()));
+            }
+        }
         SequencedMap<String, String> references = new LinkedHashMap<>();
         if (!flatten) {
             SequencedMap<String, String> managed = inventories.bomEntries(path);
@@ -355,14 +402,10 @@ public class PinModuleInfo implements BuildStep {
                 references.putIfAbsent(reference.getKey(), reference.getValue());
             }
         }
-        Set<String> groups = new HashSet<>();
-        for (Inventory.Dependency dependency : closure.values()) {
-            groups.add(dependency.group());
-        }
         Predicate<String> retained = retain.retains(groups);
         for (Path file : moduleInfoFiles) {
             SequencedSet<String> carried = new TreeSet<>();
-            updateModuleInfo(file, entries, closure.sequencedKeySet(), covered, internal, retained, references, flatten, platform, release, carried);
+            updateModuleInfo(file, entries, closure.sequencedKeySet(), covered, internal, retained, references, imports, flatten, platform, release, carried);
             if (printing != null && !carried.isEmpty()) {
                 printing.accept("%s%-11s%s %s".formatted(
                         palette.warning(),
@@ -522,6 +565,7 @@ public class PinModuleInfo implements BuildStep {
                                          Set<String> internal,
                                          Predicate<String> retained,
                                          SequencedMap<String, String> references,
+                                         SequencedSet<String> imports,
                                          boolean flatten,
                                          Platform platform,
                                          String release,
@@ -534,11 +578,11 @@ public class PinModuleInfo implements BuildStep {
         Comment comment = located.comment();
         String updated;
         if (comment == null) {
-            if (entries.isEmpty() && release == null) {
+            if (entries.isEmpty() && imports.isEmpty() && release == null) {
                 return;
             }
             updated = existing.substring(0, located.moduleStart())
-                    + renderJavadoc(entries, release)
+                    + renderJavadoc(entries, imports, release)
                     + "\n"
                     + existing.substring(located.moduleStart());
         } else {
@@ -551,6 +595,7 @@ public class PinModuleInfo implements BuildStep {
                             internal,
                             retained,
                             references,
+                            imports,
                             flatten,
                             platform,
                             comment.tags().stream().anyMatch(tag -> tag.name().equals("jenesis.release")) ? null : release,
@@ -630,6 +675,7 @@ public class PinModuleInfo implements BuildStep {
                                          Set<String> internal,
                                          Predicate<String> retained,
                                          SequencedMap<String, String> references,
+                                         SequencedSet<String> imports,
                                          boolean flatten,
                                          Platform platform,
                                          String release,
@@ -718,7 +764,15 @@ public class PinModuleInfo implements BuildStep {
         }
         regenerated.addAll(covered);
         SequencedMap<String, String> merged = new TreeMap<>();
-        int insertAt = -1, first = release == null ? -1 : located.stream()
+        SequencedSet<String> missing = new LinkedHashSet<>(imports);
+        for (Tag tag : bomTags.values()) {
+            if (!tag.rest().endsWith(")")) {
+                missing.remove(tag.token().startsWith("main/") ? tag.token().substring("main/".length()) : tag.token());
+            }
+        }
+        int insertAt = -1, curated = missing.isEmpty() || bomTags.isEmpty()
+                ? -1
+                : bomTags.firstEntry().getKey(), first = release == null ? -1 : located.stream()
                 .filter(tag -> tag.name().startsWith("jenesis."))
                 .mapToInt(Tag::line)
                 .min()
@@ -726,13 +780,18 @@ public class PinModuleInfo implements BuildStep {
         List<String> kept = new ArrayList<>();
         for (int lineIndex = 0; lineIndex < lines.size(); lineIndex++) {
             Tag tag = pinTags.get(lineIndex);
-            if (lineIndex == first) {
+            if (lineIndex == first || lineIndex == curated) {
                 if (lineIndex == 0 && opening >= 0) {
                     kept.add(prefix.stripTrailing());
                     String line = lines.getFirst();
                     lines.set(0, line.length() > prefix.length() ? continuation + line.substring(prefix.length()) : null);
                 }
-                kept.add(continuation + "@jenesis.release " + release);
+                if (lineIndex == first) {
+                    kept.add(continuation + "@jenesis.release " + release);
+                }
+                if (lineIndex == curated) {
+                    missing.forEach(name -> kept.add(continuation + "@jenesis.bom " + name));
+                }
             }
             if (tag != null && !guarded.containsKey(expand(tag.token()))) {
                 if (lineIndex == 0 && opening >= 0 && kept.isEmpty()) {
@@ -767,6 +826,9 @@ public class PinModuleInfo implements BuildStep {
         List<String> tags = new ArrayList<>();
         if (release != null && first < 0) {
             tags.add(continuation + "@jenesis.release " + release);
+        }
+        if (curated < 0) {
+            missing.forEach(name -> tags.add(continuation + "@jenesis.bom " + name));
         }
         for (Map.Entry<String, String> entry : merged.entrySet()) {
             tags.add(continuation + "@jenesis.pin " + Resolver.pinToken(entry.getKey()) + " " + entry.getValue());
@@ -870,11 +932,14 @@ public class PinModuleInfo implements BuildStep {
         return ModuleInfoParser.expand("main", "jenesis.pin", token);
     }
 
-    private static String renderJavadoc(SequencedMap<String, String> entries, String release) {
+    private static String renderJavadoc(SequencedMap<String, String> entries,
+                                        SequencedSet<String> imports,
+                                        String release) {
         StringBuilder sb = new StringBuilder("/**\n");
         if (release != null) {
             sb.append(" * @jenesis.release ").append(release).append("\n");
         }
+        imports.forEach(name -> sb.append(" * @jenesis.bom ").append(name).append("\n"));
         for (Map.Entry<String, String> entry : entries.entrySet()) {
             sb.append(" * @jenesis.pin ").append(Resolver.pinToken(entry.getKey())).append(" ").append(entry.getValue()).append("\n");
         }

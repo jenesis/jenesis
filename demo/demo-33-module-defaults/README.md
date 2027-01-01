@@ -101,6 +101,10 @@ are the newest:
 
     java -Djenesis.dependency.boms=pin-first.properties -Djenesis.pin.file=build.jenesis/pin-first.properties build/jenesis/Make.java pin
 
+These modules name no file, so that a profile can choose one. A project that needs no such
+choice sets `jenesis.pin.bom` in place of both settings, and `pin` writes the
+`@jenesis.bom` line into every module, as the demo of bills of materials describes.
+
 The file holds one version of each library. Where two modules resolve one at different
 versions, `pin` names both and changes nothing, until the modules agree on a version.
 

@@ -82,10 +82,26 @@ public class ModularProject implements BuildExecutorModule {
         ModularProject project = new ModularProject(prefix, root).platform(Platform.ofEnvironment(environment))
                 .printing(environment.flag("print.progress", true, Setting.PROJECT) ? environment.out() : null,
                         Palette.ofEnvironment(environment))
-                .bomImports(imports(environment, "dependency.boms", "pin-"))
+                .bomImports(bomImports(environment))
                 .signatureImports(imports(environment, "dependency.signatures", "signature-"));
         Integer segments = environment.numberOrNull("maven.segments", Setting.PROJECT);
         return segments == null ? project : project.segments(segments);
+    }
+
+    private static SequencedSet<String> bomImports(Environment environment) {
+        SequencedSet<String> imports = imports(environment, "dependency.boms", "pin-");
+        Path file = PinFile.imported(environment);
+        if (file != null) {
+            List<String> groups = environment.entries("pin.groups", Setting.PROJECT);
+            for (String group : groups == null ? List.of("main") : groups) {
+                String name = file.getFileName().toString(), key = group.equals("main") || group.equals("*")
+                        ? name
+                        : group + "/" + name;
+                imports.remove(key);
+                imports.add(key);
+            }
+        }
+        return imports;
     }
 
     private static SequencedSet<String> imports(Environment environment, String key, String prefix) {
@@ -898,7 +914,8 @@ public class ModularProject implements BuildExecutorModule {
                     }
                     if (file == null) {
                         throw new IllegalArgumentException("Local BOM not found: " + entry.getKey()
-                                + " - no location of jenesis.project.boms holds " + name);
+                                + " - no location of jenesis.project.boms holds " + name
+                                + ", which the pin selector writes where jenesis.pin.bom names it");
                     }
                     boms.setProperty("file/" + entry.getKey(), "");
                     Dependencies.bomEntries(SequencedProperties.ofFiles(file),

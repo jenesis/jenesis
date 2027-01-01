@@ -197,6 +197,93 @@ public class PinModuleInfoTest {
     }
 
     @Test
+    public void imports_the_exported_file_into_a_module_without_a_comment() throws IOException {
+        Path file = root.resolve("module-info.java");
+        Files.writeString(file, """
+                module foo {
+                }
+                """);
+        writeResolved(Map.of("maven/org.example/lib", "1.0 SHA-256/cafebabe"));
+        assertThat(run(file, pin -> pin.exported("pin-shared.properties").imported(true))).isEqualTo("""
+                /**
+                 * @jenesis.bom pin-shared.properties
+                 */
+                module foo {
+                }
+                """);
+    }
+
+    @Test
+    public void imports_the_exported_file_once_ahead_of_the_boms_a_module_declares() throws IOException {
+        Path file = root.resolve("module-info.java");
+        Files.writeString(file, """
+                /**
+                 * A module.
+                 *
+                 * @jenesis.release 25
+                 * @jenesis.bom pin-own.properties
+                 * @jenesis.pin org.example/lib 1.0 SHA-256/cafebabe
+                 */
+                module foo {
+                }
+                """);
+        writeResolved(Map.of("maven/org.example/lib", "1.0 SHA-256/cafebabe"));
+        String result = run(file, pin -> pin.exported("pin-shared.properties").imported(true));
+        assertThat(result)
+                .as("the last bill of materials wins, so the shared one comes first")
+                .isEqualTo("""
+                        /**
+                         * A module.
+                         *
+                         * @jenesis.release 25
+                         * @jenesis.bom pin-shared.properties
+                         * @jenesis.bom pin-own.properties
+                         */
+                        module foo {
+                        }
+                        """);
+        assertThat(run(file, pin -> pin.exported("pin-shared.properties").imported(true)))
+                .as("a second run finds the line it wrote")
+                .isEqualTo(result);
+    }
+
+    @Test
+    public void imports_the_exported_file_into_each_named_group_a_module_resolves() throws IOException {
+        Path file = root.resolve("module-info.java");
+        Files.writeString(file, """
+                module foo {
+                }
+                """);
+        writeResolved(Map.of("maven/org.example/lib", "1.0 SHA-256/cafebabe"));
+        writeResolved("launcher", "runtime", Map.of("maven/org.example/start", "2.0 SHA-256/beefcafe"));
+        assertThat(run(file, pin -> pin.exported("pin-shared.properties")
+                .exportedGroups(new LinkedHashSet<>(List.of("main", "launcher", "absent")))
+                .imported(true)))
+                .contains("@jenesis.bom pin-shared.properties", "@jenesis.bom launcher/pin-shared.properties")
+                .doesNotContain("absent", "@jenesis.pin");
+    }
+
+    @Test
+    public void retaining_every_pin_drops_those_the_exported_file_holds() throws IOException {
+        Path file = root.resolve("module-info.java");
+        Files.writeString(file, """
+                /**
+                 * @jenesis.pin org.example/lib 0.9 SHA-256/old
+                 * @jenesis.pin org.example/unresolved 1.0 SHA-256/kept
+                 */
+                module foo {
+                }
+                """);
+        writeResolved(Map.of("maven/org.example/lib", "1.0 SHA-256/cafebabe"));
+        assertThat(run(file, pin -> pin.exported("pin-shared.properties")
+                .imported(true)
+                .retain(PinModuleInfo.Retain.ALL)))
+                .as("a pin left beside the import would override the file")
+                .doesNotContain("org.example/lib")
+                .contains("@jenesis.pin org.example/unresolved 1.0 SHA-256/kept");
+    }
+
+    @Test
     public void renders_dependencies_under_their_resolved_group() throws IOException {
         Path file = root.resolve("module-info.java");
         Files.writeString(file, """

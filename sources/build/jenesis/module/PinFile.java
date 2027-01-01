@@ -5,6 +5,8 @@ import build.jenesis.BuildStep;
 import build.jenesis.BuildStepArgument;
 import build.jenesis.BuildStepContext;
 import build.jenesis.BuildStepResult;
+import build.jenesis.Environment;
+import build.jenesis.Environment.Setting;
 import build.jenesis.HashDigestFunction;
 import build.jenesis.SequencedProperties;
 import build.jenesis.step.Inventory;
@@ -15,6 +17,24 @@ public record PinFile(SequencedSet<String> paths,
                       SequencedSet<Path> provided,
                       HashDigestFunction hashFunction)
         implements BuildStep {
+
+    public static Path imported(Environment environment) {
+        String value = environment.value("pin.bom", "keep", Setting.PROJECT);
+        if (value.equals("keep") || value.equals("flatten")) {
+            return null;
+        }
+        Path file = environment.path("pin.bom", Setting.CONFINED);
+        String name = file.getFileName() == null ? "" : file.getFileName().toString();
+        if (!name.startsWith("pin-") || !name.endsWith(".properties")) {
+            throw new IllegalArgumentException("Unknown jenesis.pin.bom: " + value
+                    + " (expected keep, flatten or the path of a pin-<name>.properties file)");
+        }
+        if (environment.value("pin.file", Setting.PROJECT) != null) {
+            throw new IllegalArgumentException("Both jenesis.pin.bom and jenesis.pin.file name a file to write: "
+                    + "name it in jenesis.pin.bom to have every module import it, or in jenesis.pin.file to write it alone");
+        }
+        return file;
+    }
 
     @Override
     public boolean shouldRun(SequencedMap<String, BuildStepArgument> arguments) {

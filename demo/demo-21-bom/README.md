@@ -173,5 +173,22 @@ is
 
 which removes the `@jenesis.bom` declarations and pins the resolved closure
 in full, turning this demo's module-info into its `@jenesis.pin` equivalent.
+
+In a project of several modules, `pin` can keep one file for all of them. Name it in
+`jenesis.properties`:
+
+    jenesis.pin.bom=build.jenesis/pin-project.properties
+
+`pin` then writes the closure of every module to that file, creating it the first time, and
+adds the line that imports it to every `module-info.java`:
+
+    @jenesis.bom pin-project.properties
+
+The pins the file holds leave the declarations. The line stands ahead of a module's own
+`@jenesis.bom` lines, so what those curate still wins. A module that is added later needs no
+line of its own: it reads the file as a default, and the next `pin` writes the line. The file
+holds one version of each library, so where two modules resolve one at different versions,
+`pin` names both and changes nothing. A `pom.xml` keeps its own pins.
+
 Orthogonally, `-Djenesis.pin.checksum=false` writes versions without hashes,
 for pins and BOM references alike.

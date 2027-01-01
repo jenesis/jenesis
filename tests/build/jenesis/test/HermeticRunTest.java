@@ -108,6 +108,34 @@ public class HermeticRunTest {
     }
 
     @Test
+    public void a_pinned_bill_of_materials_is_named_by_every_module() throws IOException {
+        project("modular_to_maven");
+        List<String> layout = List.of("-Djenesis.project.layout=modular_to_maven"),
+                settings = List.of("-Djenesis.project.layout=modular_to_maven",
+                        "-Djenesis.pin.bom=" + root.resolve("build.jenesis/pin-sample.properties"));
+        make("the first pin starts the file", settings, "pin");
+        for (String module : List.of("sources", "tests")) {
+            assertThat(root.resolve(module + "/module-info.java")).content()
+                    .containsOnlyOnce("@jenesis.bom pin-sample.properties")
+                    .doesNotContain("@jenesis.pin");
+        }
+        String declaration = Files.readString(root.resolve("tests/module-info.java"));
+        Path file = root.resolve("build.jenesis/pin-sample.properties");
+        make("pinning again reads what the first pin wrote", settings, "pin");
+        assertThat(root.resolve("tests/module-info.java")).hasContent(declaration);
+        fresh();
+        make("a fresh checkout builds offline from the lines alone, without the setting",
+                Stream.concat(layout.stream(), OFFLINE.stream()).toList());
+        assertThat(tested()).contains("1 tests successful");
+        Files.writeString(root.resolve("tests/module-info.java"),
+                declaration.replaceFirst("(?m)^.*@jenesis\\.bom .*\\R", ""));
+        fresh();
+        make("a module without the line reads the file as a default",
+                Stream.concat(settings.stream(), OFFLINE.stream()).toList());
+        assertThat(file).content().contains("org.junit.jupiter");
+    }
+
+    @Test
     public void a_first_pin_that_finds_two_versions_leaves_every_declaration_as_it_was() throws IOException {
         SequencedMap<String, String> declarations = new LinkedHashMap<>();
         for (Map.Entry<String, String> module : List.of(Map.entry("first", "3.19.0"), Map.entry("second", "3.20.0"))) {

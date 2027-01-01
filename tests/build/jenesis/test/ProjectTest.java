@@ -1437,6 +1437,21 @@ public class ProjectTest {
     }
 
     @Test
+    public void a_pinned_bill_of_materials_is_a_pin_file_and_the_only_file_written() {
+        for (Map.Entry<Map<String, String>, String> refused : List.of(
+                Map.entry(Map.of("pin.bom", "flaten"), "expected keep, flatten or the path of a pin-<name>.properties file"),
+                Map.entry(Map.of("pin.bom", "build.jenesis/pin-first.properties", "pin.file", "pins.properties"),
+                        "Both jenesis.pin.bom and jenesis.pin.file"))) {
+            Project project = Project.ofEnvironment(new Environment(refused.getKey()).root(root), root)
+                    .target(root.resolve("target"))
+                    .layout((_, _, _) -> Project.Layout.Selection::of);
+            assertThatThrownBy(() -> project.build("pin"))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining(refused.getValue());
+        }
+    }
+
+    @Test
     public void build_resolves_plus_prefixed_selectors_via_the_layout() throws IOException {
         Path target = Files.createDirectory(root.resolve("target"));
         Path source = Files.createDirectory(root.resolve("source"));
