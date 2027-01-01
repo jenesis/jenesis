@@ -849,10 +849,15 @@ public record Project(
                     JDK matches; the jenesis command names its jenesis-jdk there, for the run it starts,
                     where SDKMAN, mise or Scoop installed it, and that calls the tool back.
 
+                    -Djenesis.make.mode picks what the engine runs as: daemon, the default, a JVM kept
+                    warm between builds; compiled, a JVM per build, as a build that publishes a release
+                    or runs in a container takes unless a mode is set; aot, the same from an
+                    ahead-of-time cache; source, from the sources each time; and native, a native image
+                    that Make compiles once it has traced a build. native needs Make to run on a GraalVM
+                    holding native-image, and a build reaching what the traced one did not fails.
+
                     A project with its own entry point calls `new Make("build.Demo").run(selectors)`,
-                    which returns the status to exit with. For a GraalVM native launcher, read the
-                    documentation: it needs reachability metadata captured from a real build, a JDK
-                    on PATH, and it cannot load foreign build modules.
+                    which returns the status to exit with.
 
                     The overview and the other pages: java build/jenesis/Make.java skill/start
                     """;
@@ -2601,8 +2606,8 @@ public record Project(
 
                     Two namespaces, split by who reads them. `jenesis.make.*` belongs to the entry
                     point: where the project is (root), which profiles to layer (profiles), where
-                    the user-global file lives (global), and how the engine is compiled and reused
-                    (compile, classes, daemon, aot). `jenesis.toolchain.*` is read there too, to pick the
+                    the user-global file lives (global), how the engine runs (mode) and where its
+                    classes land (classes). `jenesis.toolchain.*` is read there too, to pick the
                     JDK the build runs on. `jenesis.project.*` belongs to the build itself.
                     Only -Djenesis.make.root can say where the project is - a properties file cannot,
                     because the root is what locates that file. Likewise only -Djenesis.make.global
@@ -2639,8 +2644,8 @@ public record Project(
                 case "execute" -> """
                     # Jenesis - Run what was built
 
-                      java build/jenesis/Execute.java [-J<option>...] [args...]
-                      jenesis-exec [-J<option>...] [args...]
+                      java build/jenesis/Execute.java [-J<option>...] [args...]  source mode, always available
+                      jenesis-exec [-J<option>...] [args...]                     installed CLI
 
                     Execute builds, finds the module declaring a main class and launches it on the
                     resolved runtime paths. Each leading -J<option> goes to the program's JVM, after
@@ -2697,6 +2702,10 @@ public record Project(
 
                     A jar the JVM refuses is no jar the build can repair: the fix is a tag, a process
                     file, or the dependency itself.
+
+                    To run a released program, or a single source file over the modules it imports,
+                    without a project: java build/jenesis/Jpx.java <module> or <file>.java, which an
+                    installed jpx runs as well; --help lists its options.
 
                     To run a build, or a published program, inside your own JVM rather than as a
                     process of its own, the same three commands are java.util.spi.ToolProvider
@@ -2756,7 +2765,9 @@ public record Project(
                     installed anew. Each
                     module resolves alone, so nothing makes them agree: pin/divergence reports every
                     coordinate the tree pins at more than one version, which is the signal that a
-                    shared version table is overdue. Enforce
+                    shared version table is overdue. To start such a file, name it in
+                    jenesis.pin.file and import it with jenesis.dependency.boms: the first `pin`
+                    creates it, where any other build refuses a file that does not exist. Enforce
                     coverage with -Djenesis.dependency.pin=strict, which fails a resolution reading a
                     jar or a POM without a pinned checksum.
 
@@ -3257,6 +3268,12 @@ public record Project(
                 buildExecutor.addStep("updates", new Updated(updates, paths, reporting, palette), resolved);
                 checked.add("updates");
             }
+            if (file != null) {
+                buildExecutor.addStep("file",
+                        new PinFile(paths, file, groups, provided, hashFunction),
+                        Stream.concat(inventories.stream(), checked.stream()));
+                checked.add("file");
+            }
             for (String path : paths) {
                 Path declaration = root.resolve(path).resolve(fileName);
                 if (!Files.isRegularFile(declaration)) {
@@ -3268,11 +3285,6 @@ public record Project(
                                 ? file == null ? pin : pin.exported(file.getFileName().toString()).exportedGroups(groups)
                                 : step,
                         Stream.concat((step instanceof PinModuleInfo ? inventories : built).stream(), checked.stream()));
-            }
-            if (file != null) {
-                buildExecutor.addStep("file",
-                        new PinFile(paths, file, groups, provided, hashFunction),
-                        Stream.concat(inventories.stream(), checked.stream()));
             }
             buildExecutor.addStep("divergence",
                     new Divergence(paths, printing, palette),
@@ -4999,8 +5011,22 @@ public record Project(
                 required.add(selector);
             }
         }
+        Path pinned = required.contains(PIN) || required.contains(PIN + "/file")
+                ? environment.path("pin.file", Setting.CONFINED)
+                : null;
+        boolean started = pinned != null && !Files.exists(root.resolve(pinned)), completed = false;
+        if (started) {
+            Files.createDirectories(root.resolve(pinned).getParent());
+            Files.createFile(root.resolve(pinned));
+        }
         try (Closeable _ = ProcessHandler.scope(); Closeable _ = Repository.Credential.scope()) {
-            return executor.execute(required, optional);
+            SequencedMap<String, Path> built = executor.execute(required, optional);
+            completed = true;
+            return built;
+        } finally {
+            if (started && !completed && Files.exists(root.resolve(pinned)) && Files.size(root.resolve(pinned)) == 0) {
+                Files.delete(root.resolve(pinned));
+            }
         }
     }
 

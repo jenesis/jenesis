@@ -95,6 +95,15 @@ profile keeps its own file and no `module-info.java` changes:
     java build/jenesis/Make.java pin
     java -Djenesis.make.profiles=next build/jenesis/Make.java pin
 
+The first `pin` creates the file, so a project starts one by naming it in both settings.
+Every other build refuses a file that does not exist, as it would resolve whatever versions
+are the newest:
+
+    java -Djenesis.dependency.boms=pin-first.properties -Djenesis.pin.file=build.jenesis/pin-first.properties build/jenesis/Make.java pin
+
+The file holds one version of each library. Where two modules resolve one at different
+versions, `pin` names both and changes nothing, until the modules agree on a version.
+
 Without `jenesis.project.release`, `pin` would also write an `@jenesis.release` into every
 module that declares none, naming the JDK the build runs on. The setting already answers for
 them, so it leaves them as they are.
