@@ -3212,34 +3212,82 @@ public record Project(
             }
             List<String> groups = environment.entries("pin.groups", Setting.PROJECT);
             return new PinModule(root,
-                                 fileName,
-                                 stepFactory,
-                                 file == null ? null : root.resolve(file).normalize(),
-                                 bom != null,
-                                 new LinkedHashSet<>(groups == null ? List.of("main") : groups),
-                                 provided,
-                                 hashFunction,
-                                 environment.flag("print.divergence", Setting.PROJECT) ? environment.out() : null,
-                                 Palette.ofEnvironment(environment),
-                                 new ProjectPlugins(),
-                                 Updates.ofEnvironment(environment),
-                                 environment.out());
+                    fileName,
+                    stepFactory,
+                    file == null ? null : root.resolve(file).normalize(),
+                    bom != null,
+                    new LinkedHashSet<>(groups == null ? List.of("main") : groups),
+                    provided,
+                    hashFunction,
+                    environment.flag("print.divergence", Setting.PROJECT) ? environment.out() : null,
+                    Palette.ofEnvironment(environment),
+                    new ProjectPlugins(),
+                    Updates.ofEnvironment(environment),
+                    environment.out());
         }
 
         PinModule file(Path file) {
-            return new PinModule(root, fileName, stepFactory, file, imported, groups, provided, hashFunction, printing, palette, plugins, updates, reporting);
+            return new PinModule(root,
+                    fileName,
+                    stepFactory,
+                    file,
+                    imported,
+                    groups,
+                    provided,
+                    hashFunction,
+                    printing,
+                    palette,
+                    plugins,
+                    updates,
+                    reporting);
         }
 
         PinModule groups(SequencedSet<String> groups) {
-            return new PinModule(root, fileName, stepFactory, file, imported, groups, provided, hashFunction, printing, palette, plugins, updates, reporting);
+            return new PinModule(root,
+                    fileName,
+                    stepFactory,
+                    file,
+                    imported,
+                    groups,
+                    provided,
+                    hashFunction,
+                    printing,
+                    palette,
+                    plugins,
+                    updates,
+                    reporting);
         }
 
         PinModule provided(SequencedSet<Path> provided) {
-            return new PinModule(root, fileName, stepFactory, file, imported, groups, provided, hashFunction, printing, palette, plugins, updates, reporting);
+            return new PinModule(root,
+                    fileName,
+                    stepFactory,
+                    file,
+                    imported,
+                    groups,
+                    provided,
+                    hashFunction,
+                    printing,
+                    palette,
+                    plugins,
+                    updates,
+                    reporting);
         }
 
         PinModule plugins(ProjectPlugins plugins) {
-            return new PinModule(root, fileName, stepFactory, file, imported, groups, provided, hashFunction, printing, palette, plugins, updates, reporting);
+            return new PinModule(root,
+                    fileName,
+                    stepFactory,
+                    file,
+                    imported,
+                    groups,
+                    provided,
+                    hashFunction,
+                    printing,
+                    palette,
+                    plugins,
+                    updates,
+                    reporting);
         }
 
         @Override
@@ -3294,10 +3342,13 @@ public record Project(
                 }
                 BuildStep step = stepFactory.apply(path, declaration);
                 buildExecutor.addStep("module-" + BuildExecutorModule.encodePath(path),
-                        step instanceof PinModuleInfo pin
-                                ? file == null ? pin : pin.exported(file.getFileName().toString()).exportedGroups(groups).imported(imported)
+                        step instanceof PinModuleInfo pin && file != null
+                                ? pin.exported(file.getFileName().toString())
+                                        .exportedGroups(groups)
+                                        .imported(imported)
                                 : step,
-                        Stream.concat((step instanceof PinModuleInfo ? inventories : built).stream(), checked.stream()));
+                        Stream.concat((step instanceof PinModuleInfo ? inventories : built).stream(),
+                                checked.stream()));
             }
             buildExecutor.addStep("divergence",
                     new Divergence(paths, printing, palette),

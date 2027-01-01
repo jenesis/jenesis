@@ -1037,7 +1037,8 @@ public class ModularProjectTest {
         assertThatThrownBy(() -> executor.execute(Runnable::run).toCompletableFuture().join())
                 .hasRootCauseInstanceOf(IllegalArgumentException.class)
                 .hasRootCauseMessage("Local BOM not found: main/pin-missing.properties"
-                        + " - no location of jenesis.project.boms holds pin-missing.properties");
+                        + " - no location of jenesis.project.boms holds pin-missing.properties, which the pin selector writes"
+                        + " where jenesis.pin.bom names it");
     }
 
     @Test
