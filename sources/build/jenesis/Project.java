@@ -809,7 +809,7 @@ public record Project(
                       skill/demos      the demos as a recipe book, by topic: copy the one that matches
                       skill/engine     editing a build step, and reading the source when stuck
 
-                    A number a page cites, as (63), is the demo-63-* folder of
+                    A number a page cites, as (64), is the demo-64-* folder of
                     https://github.com/jenesis/jenesis/tree/main/demo.
                     """;
                 case "invoke" -> """
@@ -1489,9 +1489,9 @@ public record Project(
                     was given, never a POM's, and fails on a blank one unless jreleaser.yml names
                     it. Without that setting, `release` and every `pin` run
                     the release dry and publish nothing. The job's credentials become the JRELEASER_*
-                    variables JReleaser reads (75). A job that deployed to a repository of its own rather than to
+                    variables JReleaser reads (78). A job that deployed to a repository of its own rather than to
                     Maven Central names it in MAVEN_RELEASE_URI and its key in MAVEN_RELEASE_TOKEN
-                    instead (75). Then let `ide` write the IntelliJ, VS Code or Eclipse
+                    instead (78). Then let `ide` write the IntelliJ, VS Code or Eclipse
                     project so no IDE depends on the old build: one IDE module per module, its
                     tests in its test sources. The IDE files it writes into a source folder never
                     reach a jar. A Maven layout keeps its pom.xml files, which are now its build
@@ -1538,14 +1538,14 @@ public record Project(
                       maven-compiler-plugin fork with -J options, meminitial, maxmem
                           -> -J<option>= in process-javac.properties, which runs javac in a JVM of
                           its own, as the build's JVM refuses a -J option
-                      annotationProcessorPaths / annotationProcessor -> @jenesis.plugin (14, 43)
+                      annotationProcessorPaths / annotationProcessor -> @jenesis.plugin (14, 44)
                       Error Prone / net.ltgt.errorprone
                           -> @jenesis.plugin javac <coordinate>, in a pom.xml
                           <!--jenesis.plugin javac maven/<groupId>/<artifactId>-->, with the javac
                           options it needs in process-javac.properties (15)
                       kotlin-maven-plugin / kotlin("jvm") -> .kt sources, found on their own and
                           compiled by the Kotlin plugin the build resolves for every module that
-                          holds one (46, 48); a pom.xml build names src/main/kotlin as
+                          holds one (47, 49); a pom.xml build names src/main/kotlin as
                           jenesis.maven.sources=kotlin in jenesis.properties, as it does groovy;
                           the tests see the tested module's internal declarations, as the tested jar
                           is their friend path, so no -Xfriend-paths is written; kotlin-stdlib, which
@@ -1561,7 +1561,7 @@ public record Project(
                           process-javac.properties holds javac's, as -Xjsr305=strict, a -J
                           line one of the compiler's JVM
                       scala-maven-plugin / scala -> .scala sources, compiled by the Scala plugin
-                          the build resolves where a module holds one, with Scala 3 (50);
+                          the build resolves where a module holds one, with Scala 3 (51);
                           Scala 2 is not supported; the incremental compilation of Zinc, which sbt,
                           Gradle and the plugin's recompileMode=incremental use, is
                           jenesis.scala.incremental=true
@@ -1572,7 +1572,7 @@ public record Project(
                       clojure-maven-plugin / clojure -> .clj sources in src/main/clojure, named by
                           jenesis.maven.sources=clojure and compiled by the Clojure plugin the build
                           resolves where a module holds one, after javac and with the
-                          org.clojure:clojure the pom.xml declares (54)
+                          org.clojure:clojure the pom.xml declares (55)
                       jaxb2-maven-plugin / a JAXB plugin -> xjc.properties, binding the schemas
                           as @schemas/xjc=<folder> (17)
                       protobuf-maven-plugin / com.google.protobuf -> protoc.properties, binding
@@ -1586,7 +1586,7 @@ public record Project(
                           binding the specification as @specification/openapi/openapi.yaml=<file> (18)
                       antlr4-maven-plugin / antlr -> antlr.properties, binding the grammars as
                           @grammars/antlr=<folder> (19)
-                      com.google.devtools.ksp / ksp(...) dependencies -> ksp.properties (49), each ksp(...)
+                      com.google.devtools.ksp / ksp(...) dependencies -> ksp.properties (50), each ksp(...)
                           processor as @jenesis.plugin ksp:processor <coordinate> or a pom.xml
                           <!--jenesis.plugin ksp:processor maven/<groupId>/<artifactId>-->, and ksp { arg(...) }
                           as its lines
@@ -1599,14 +1599,14 @@ public record Project(
                       multi-release jar configuration -> sources/META-INF/versions/<N>/ (12), Java
                           and Kotlin alike: kotlinc compiles a .kt there for release <N> into the
                           jar's META-INF/versions/<N>/, as javac does a .java, and sees the module's
-                          internal declarations (46). No second source root is read, so the sources
+                          internal declarations (47). No second source root is read, so the sources
                           of a src/main/java<N> folder, a compiler execution with multiReleaseOutput
                           or a Gradle java<N> source set move below META-INF/versions/<N>/ of the
                           module's sources - src/main/java/META-INF/versions/<N>/ in a pom.xml
                       moditect add-module-info, a descriptor for a Java 8 base
                           -> module-info.java in sources/META-INF/versions/9/ (12)
                       replacer, templating, a generated version class
-                          -> a plugin at binary/generated that writes the source (63)
+                          -> a plugin at binary/generated that writes the source (64)
                       maven-resources-plugin targetPath, a file outside the resource folders
                           -> -Djenesis.project.resources=<file>:<path in the jar>
                       animal-sniffer with a JDK signature -> maven.compiler.release, as javac
@@ -1622,7 +1622,7 @@ public record Project(
 
                     ## Check and test
 
-                      maven-checkstyle-plugin / checkstyle -> checkstyle.properties (37), whose
+                      maven-checkstyle-plugin / checkstyle -> checkstyle.properties (38), whose
                           configuration=<path of checkstyle.xml, relative to it> names the
                           configuration, handed on with the files it names as ${config_loc}/<path>
                           beside it, and whose other lines are its propertyExpansion or Gradle's
@@ -1631,15 +1631,15 @@ public record Project(
                           a jar of custom checks among the plugin's dependencies -> @jenesis.plugin
                           checkstyle:tool maven/<groupId>/<artifactId>, in a pom.xml
                           <!--jenesis.plugin checkstyle:tool maven/<groupId>/<artifactId>-->
-                      maven-pmd-plugin / pmd -> pmd.xml in build.jenesis/ (37), or a pmd.properties
+                      maven-pmd-plugin / pmd -> pmd.xml in build.jenesis/ (38), or a pmd.properties
                           with configuration=<path of pmd.xml, relative to it>;
                           minimumPriority /
                           rulesMinimumPriority -> jenesis.pmd.priority
                       spotbugs-maven-plugin / com.github.spotbugs -> spotbugs.properties, or
-                          excludeFilterFile -> spotbugs-exclude.xml in build.jenesis/ (37), or
+                          excludeFilterFile -> spotbugs-exclude.xml in build.jenesis/ (38), or
                           configuration=<its path, relative to it> in spotbugs.properties
                       forbiddenapis (de.thetaphi) check and testCheck / the same
-                          -> forbiddenapis.properties (37), checking main and test classes alike,
+                          -> forbiddenapis.properties (38), checking main and test classes alike,
                           which takes
                           bundledSignatures -> bundled=jdk-unsafe,jdk-deprecated,..., a JDK
                           version appended from the classes' release as targetVersion would;
@@ -1649,17 +1649,17 @@ public record Project(
                           allowmissingclasses; ignoreSignaturesOfMissingClasses ->
                           ignoresignaturesofmissingclasses
                       maven-jdeps-plugin jdkinternals and test-jdkinternals
-                          -> jdeps.properties (37), the JDK's jdeps --jdk-internals over main and
+                          -> jdeps.properties (38), the JDK's jdeps --jdk-internals over main and
                           test classes; accept=<internal classes or packages used on purpose>;
                           failOnWarning, true by default there -> jenesis.jdeps.strict=true
                       maven-jdeprscan-plugin forRemoval, release
-                          -> jdeprscan.properties (37), the JDK's jdeprscan --for-removal;
+                          -> jdeprscan.properties (38), the JDK's jdeprscan --for-removal;
                           removal=false reports every deprecated API, release=<n> checks the
                           deprecations of that Java release. Both run the build JDK's tool, so a
                           build on a newer JDK (jenesis.toolchain.version) finds what that JDK
                           encapsulated or scheduled for removal
                       fmt-maven-plugin (com.spotify.fmt)
-                          -> googlejavaformat.properties (37), which verifies and
+                          -> googlejavaformat.properties (38), which verifies and
                           fails the build on an unformatted source; -Djenesis.format.rewrite=true
                           rewrites. It takes style=aosp for the AOSP style, javadoc=false,
                           reflow=false for skipReflowingLongStrings, and imports=remove,
@@ -1674,10 +1674,10 @@ public record Project(
                           trailing-commas and java-version as the CLI names them
                       formatter-maven-plugin (net.revelc) configFile -> eclipse.properties with
                           configuration=<the profile Eclipse exports, relative to it>, or an
-                          eclipse-formatter.xml alone (37); its import and cache settings have no
+                          eclipse-formatter.xml alone (38); its import and cache settings have no
                           counterpart
                       rewrite-maven-plugin / org.openrewrite.rewrite -> rewrite.yml in
-                          build.jenesis/ (37), or an openrewrite.properties with
+                          build.jenesis/ (38), or an openrewrite.properties with
                           configuration=<path of rewrite.yml, relative to it>, which runs
                           every recipe the file declares before the Java formatter over the
                           module's sources, with its dependencies as the class path;
@@ -1688,12 +1688,12 @@ public record Project(
                           openrewrite:tool <coordinate> in the module-info.java, and a module the
                           library and OpenRewrite ask two versions of -> the @jenesis.pin
                           openrewrite:tool/... line the build names
-                      com.ncorti.ktfmt.gradle -> ktfmt.properties (47): style=google, kotlinlang
+                      com.ncorti.ktfmt.gradle -> ktfmt.properties (48): style=google, kotlinlang
                           or meta, the default; removeUnusedImports false -> imports=sort;
                           maxWidth and the indents have no counterpart, as ktfmt's command line
                           takes none
                       license-maven-plugin (com.mycila) check and format
-                          -> licenseheader.properties (37), text=<the header>, which every Java,
+                          -> licenseheader.properties (38), text=<the header>, which every Java,
                           Kotlin, Scala and Groovy source starts with as a block comment, or as
                           written where the text is a comment already; the header is matched and
                           written exactly as it stands, so mycila's ${...} properties are written
@@ -1701,15 +1701,15 @@ public record Project(
                           text, the header is // SPDX-FileCopyrightText: <copyright> and
                           // SPDX-License-Identifier: <id> of the one license the project declares
                       detekt, ktlint / the same -> detekt.yml and .editorconfig in build.jenesis/
-                          (47), or detekt.properties and ktlint.properties naming them as
+                          (48), or detekt.properties and ktlint.properties naming them as
                           configuration=
                       scalastyle, scalafmt / the same -> scalastyle-config.xml and .scalafmt.conf in
-                          build.jenesis/ (51), or scalastyle.properties and scalafmt.properties
+                          build.jenesis/ (52), or scalastyle.properties and scalafmt.properties
                           naming them as configuration=
-                      codenarc / codenarc -> codenarc.xml in build.jenesis/ (53), or a
+                      codenarc / codenarc -> codenarc.xml in build.jenesis/ (54), or a
                           codenarc.properties naming it as configuration=
                       maven-surefire-plugin / test -> on by default; test.properties names the
-                          framework where inference does not (38), and only changed tests re-run (39)
+                          framework where inference does not (39), and only changed tests re-run (40)
                       surefire systemPropertyVariables of ${project.artifactId} or ${project.version}
                           -> read at run time from the tested jar's META-INF/maven/<groupId>/
                           <artifactId>/pom.properties or its Implementation-* manifest entries, or a
@@ -1722,36 +1722,36 @@ public record Project(
                       maven-surefire-plugin dependenciesToScan / testClassesDirs += zipTree(<jar>)
                           -> scan=<module>|<groupId>/<artifactId> in the module's test.properties,
                           as no plugin block of a pom.xml is read, runs the test classes of those
-                          dependencies of the tests among the module's own (40)
+                          dependencies of the tests among the module's own (41)
                       a second surefire <execution> with another argLine / an extra Test task
                           -> a sibling module that requires the first one's tests, by a
                           <type>test-jar</type> dependency in a pom.xml, and scans them, with
                           its argLine in a process-test.properties of its own; a run is a
-                          module (40)
+                          module (41)
                       maven-failsafe-plugin / an integration test task
                           -> no phase of its own: -Djenesis.test.tag, or a @jenesis.test module
-                      jacoco-maven-plugin / jacoco -> jacoco.properties, a report (41); the check
+                      jacoco-maven-plugin / jacoco -> jacoco.properties, a report (42); the check
                           goal's bundle rules / jacocoTestCoverageVerification -> minimum.<counter>
                           (a covered ratio) and maximum.missed.<counter> in it,
                           which fail the build
                       async-profiler as an -agentpath of surefire's argLine / a test task's
                           jvmArgs -> asyncprofiler.properties, its options one per line, as
-                          event=cpu or threads, profiling the tests' JVM (41)
-                      pitest-maven / info.solidsoft.pitest -> pitest.properties (42)
-                      jmh-maven-plugin / me.champeau.jmh -> @jenesis.plugin and @jenesis.main (43)
+                          event=cpu or threads, profiling the tests' JVM (42)
+                      pitest-maven / info.solidsoft.pitest -> pitest.properties (43)
+                      jmh-maven-plugin / me.champeau.jmh -> @jenesis.plugin and @jenesis.main (44)
                       jcstress (a shaded jar run by org.openjdk.jcstress.Main) -> jcstress-core as a
                           dependency and again with <type>processor</type>, the mainClass property,
-                          and no module-info.java, as jcstress runs from the class path (44)
+                          and no module-info.java, as jcstress runs from the class path (45)
                       byte-buddy-maven-plugin / net.bytebuddy.byte-buddy-gradle-plugin -> no built-in:
                           those plugins discover Byte Buddy plugins themselves and take their settings
                           as XML or DSL, which configures awkwardly; here a plugin of the project at
                           binary/transform constructs the net.bytebuddy.build.Plugin instances in Java,
                           with values from plugin-<name>.properties, and runs them with Plugin.Engine
-                          over the module's compiled classes and its compile class path (65)
-                      japicmp-maven-plugin / me.champeau.gradle.japicmp -> japicmp.properties (45),
+                          over the module's compiled classes and its compile class path (66)
+                      japicmp-maven-plugin / me.champeau.gradle.japicmp -> japicmp.properties (46),
                           which takes the plugin's parameters
                       revapi-maven-plugin / org.revapi.revapi-gradle-plugin -> revapi.properties
-                          (45): oldArtifacts ->
+                          (46): oldArtifacts ->
                           baseline=<groupId>/<artifactId>[/<version>], the last release by default;
                           failSeverity -> severity=equivalent|non-breaking|potentially-breaking|
                           breaking, the least severe difference reported; analysisConfiguration or
@@ -1782,23 +1782,23 @@ public record Project(
                           -> @jenesis.signature (31, 32)
                       maven-enforcer-plugin / dependency constraints -> -Djenesis.dependency.pin,
                           jenesis.resolver.maven=fail, jenesis.toolchain.version
-                      cyclonedx-maven-plugin / org.cyclonedx.bom -> on by default (33); published
+                      cyclonedx-maven-plugin / org.cyclonedx.bom -> on by default (34); published
                           beside the jar with the cyclonedx classifier, as the plugins attach it,
                           and embedded in every jar, not only an application's, at
                           META-INF/sbom/<groupId>/<artifactId>.cdx.json (<module>.cdx.json without
                           a group), which the manifest's Sbom-Location names
                       license-maven-plugin (org.codehaus.mojo) / a license report plugin
-                          -> licensing.properties (34)
+                          -> licensing.properties (35)
                       dependency-check-maven / org.owasp.dependencycheck
-                          -> vulnerability.properties, checked against OSV (35)
+                          -> vulnerability.properties, checked against OSV (36)
 
                     ## Package and ship
 
                       maven-jar-plugin / jar -> on by default; archives are reproducible unless
-                          jenesis.archive.timestamp is emptied (36)
+                          jenesis.archive.timestamp is emptied (37)
                       maven-artifact-plugin / artifact:compare -> -Djenesis.project.reproduce=<folder>
                           builds again into that folder without a cache and names the step whose
-                          output differs, then prints a fingerprint of the whole build (36)
+                          output differs, then prints a fingerprint of the whole build (37)
                       maven-jar-plugin manifestEntries / jar.manifest.attributes -> a
                           META-INF/MANIFEST.MF among the resources, the basis of the jar's manifest
                           (13); addDefaultImplementationEntries -> on by default: Implementation-Title
@@ -1834,17 +1834,17 @@ public record Project(
                           <module>-<classifier>.jar; <classifier>= republishes the jar as it is.
                           A platform's variant goes into the classifiers.properties of a profile
                           folder, and a consumer selects one with @jenesis.pin <module>
-                          :<classifier> or a pom.xml <classifier> (67)
+                          :<classifier> or a pom.xml <classifier> (68)
                       maven-plugin-plugin / packaging maven-plugin -> <packaging>jar</packaging>,
                           as Maven reads a plugin from its descriptor alone, and a
-                          mavenplugin.properties in the module's configuration folder (77), whose
+                          mavenplugin.properties in the module's configuration folder (74), whose
                           descriptor Maven's own plugin tools write into the jar from the mojos and
                           their javadoc; goalPrefix -> goalprefix=<prefix>, maven-plugin-api and
                           maven-plugin-annotations in scope provided or by requires static
                       java-gradle-plugin gradlePlugin.plugins -> a META-INF/gradle-plugins/<id>.properties
                           naming implementation-class among the resources, the Gradle API in scope
                           provided or by requires static, and a gradleplugin.properties in the
-                          project's configuration folder (78), which stages the marker the plugins
+                          project's configuration folder (75), which stages the marker the plugins
                           block resolves an ID by; com.gradle.plugin-publish, the Gradle Plugin
                           Portal's own publisher, has no counterpart
                       exec-maven-plugin or maven-antrun-plugin running make, cmake or cargo,
@@ -1852,15 +1852,15 @@ public record Project(
                           -> a plugin at binary/compiled that forks the native tool as an
                           EnvironmentalProcessBuildStep and writes its library below a folder of
                           its output, as library/linux-x86_64/, which classifiers.properties names
-                          as linux-x86_64=library/linux-x86_64 (67); os-maven-plugin's
+                          as linux-x86_64=library/linux-x86_64 (68); os-maven-plugin's
                           ${os.detected.classifier} -> one profile per platform, each building on
                           its own machine; the compiler is the machine's, as with Maven and Gradle.
                           javac -h, as maven-compiler-plugin's <headerOutputDirectory> or Gradle's
                           options.headerOutputDirectory -> the same plugin first wires
                           new Javac(ProcessHandler.Factory.of()).headers(true), which compiles the
                           module's sources and hands on nothing but headers/, one header per class
-                          with a native method, for the C compiler's include path (68)
-                      dokka-maven-plugin / org.jetbrains.dokka -> dokka.properties (46): moduleName
+                          with a native method, for the C compiler's include path (69)
+                      dokka-maven-plugin / org.jetbrains.dokka -> dokka.properties (47): moduleName
                           -> module-name (documentation by default), documentedVisibilities ->
                           documented-visibilities=public,internal,..., suppressObviousFunctions,
                           suppressInheritedMembers, skipEmptyPackages, skipDeprecated,
@@ -1874,7 +1874,7 @@ public record Project(
                           no counterpart, an unknown key fails the build, and a Gradle source set or
                           a multi-module aggregate has none either: each module is documented alone
                       asciidoctor-maven-plugin process-asciidoc / org.asciidoctor.jvm.convert
-                          -> asciidoctor.properties in the configuration folder (72), whose
+                          -> asciidoctor.properties in the configuration folder (73), whose
                           documents=<folder, relative to it> - ../src/docs/asciidoc for their
                           default - is converted once for the whole project, staged as
                           target/stage/project/output/docs/; a file whose name starts with _ is a
@@ -1891,14 +1891,14 @@ public record Project(
                       jib-maven-plugin / com.google.cloud.tools.jib
                           -> docker=<image>, a build context; the build never runs Docker (9, 10)
                       native-maven-plugin / org.graalvm.buildtools.native
-                          -> native=true, graal.properties (58)
-                      maven-jarsigner-plugin / jar signing -> jenesis.jarsigner.* (73)
-                      maven-install-plugin / publishToMavenLocal -> `export` (74)
+                          -> native=true, graal.properties (59)
+                      maven-jarsigner-plugin / jar signing -> jenesis.jarsigner.* (76)
+                      maven-install-plugin / publishToMavenLocal -> `export` (77)
                       maven-deploy-plugin, distributionManagement to a repository of your own /
                           maven-publish to one -> `release` with jenesis.deploy.uri and
                           jenesis.deploy.token, which puts the staged Maven tree there
                           with its checksums and maven-metadata.xml, unsigned, a SNAPSHOT under
-                          a unique timestamped name (75); altDeploymentRepository -> the same
+                          a unique timestamped name (78); altDeploymentRepository -> the same
                           setting on the command line
                       deploy to Maven Central, central-publishing, maven-gpg-plugin / maven-publish
                           to Central, signing
@@ -1909,7 +1909,7 @@ public record Project(
                           version the build was given as -Djenesis.project.version, which a
                           pom.xml build passes to `release` and `pin` alike, as no POM's version
                           reaches it, unless jreleaser.yml names one, and
-                          the staged trees as template properties (75), the other values of
+                          the staged trees as template properties (78), the other values of
                           jreleaser.properties, and with --dry-run,
                           publishing nothing, unless the command line passes
                           -Djenesis.release.publish=true; JReleaser releases versions without
@@ -1937,7 +1937,7 @@ public record Project(
                       <profiles> chosen with -P or a property / properties and conventions
                           -> jenesis-<profile>.properties; those activated by <jdk> or
                           <activeByDefault> are read from the POM (8)
-                      a Gradle build cache -> jenesis.cache.uri (59)
+                      a Gradle build cache -> jenesis.cache.uri (60)
 
                     ## No built-in
 
@@ -1967,7 +1967,7 @@ public record Project(
                           plugin reads as scm.revision, scm.tag and scm.tree of the
                           metadata.properties its hook point is handed
                       Spotless (com.diffplug.spotless), whatever it formats -> spotless.properties
-                          alone (37), never another tool's file: one set per format block,
+                          alone (38), never another tool's file: one set per format block,
                           <set>.target=<glob>[,...] for its target, <set>.steps=<step>[,...] in
                           Spotless's order, and <set>.<step>.<option>=<value> for each option the
                           step takes, named as Spotless names it: googleJavaFormat (version, style=AOSP,
@@ -2717,7 +2717,7 @@ public record Project(
                     versions. --pin prints the command that repeats a run, its version and --hash
                     included, in place of running it. --compile keeps the classes of a source file until
                     it changes, and --aot an ahead-of-time cache of what a run loads, for the next to
-                    start faster. demo-82-jpx shows each.
+                    start faster. demo-83-jpx shows each.
 
                     ## Inside another program
 
@@ -2732,7 +2732,7 @@ public record Project(
                     than the JVM, so two runs in one program never clash; everything after them is
                     what the command line would take. A setting that replaces the process a build
                     runs in - toolchain.version, project.docker, execute.docker - is refused by name
-                    there, and so is a -J option, as the JDK's own tools refuse one; demo-83-tools-api
+                    there, and so is a -J option, as the JDK's own tools refuse one; demo-84-tools-api
                     shows the whole contract.
 
                     Every command line here, the commands and the tools alike, reads @<file> as the
@@ -2901,9 +2901,9 @@ public record Project(
 
                     Write one only when skill/registry has no line for the job. A plugin adds steps
                     to the stock build and replaces none; skill/plugins wires it in. The smallest
-                    whole example is demo-63-internal-module, the same plugin published is
-                    demo-64-external-module, demo-65-byte-buddy rewrites compiled classes with
-                    Byte Buddy, and demo-66-project-plugins uses every project-wide hook point.
+                    whole example is demo-64-internal-module, the same plugin published is
+                    demo-65-external-module, demo-66-byte-buddy rewrites compiled classes with
+                    Byte Buddy, and demo-67-project-plugins uses every project-wide hook point.
 
                     ## The shape
 
@@ -3109,54 +3109,54 @@ public record Project(
                                          28, 29 platform-guard (classified and per-platform variants)
                       Trusting them      30 pinning (versions and checksums), 31 openpgp (a declared
                                          key), 32 sigstore (a declared identity, no key at all),
-                                         33 sbom, 34 compliance (licenses), 35 vulnerabilities (OSV),
-                                         36 reproducible (a build compared with a second one,
+                                         33 module-defaults (the release, BOMs and signers of every
+                                         module, named once and replaced by a profile),
+                                         34 sbom, 35 compliance (licenses), 36 vulnerabilities (OSV),
+                                         37 reproducible (a build compared with a second one,
                                          step by step, with a fingerprint over all of them)
-                      Quality and tests  37 java-quality,
-                                         38 test-framework (what the tests are written against),
-                                         39 test-selection (incremental),
-                                         40 test-runs (the tests of a scanned jar, run again
+                      Quality and tests  38 java-quality,
+                                         39 test-framework (what the tests are written against),
+                                         40 test-selection (incremental),
+                                         41 test-runs (the tests of a scanned jar, run again
                                          with other flags by another module),
-                                         41 code-coverage (JaCoCo, JFR, async-profiler),
-                                         42 pitest (mutation),
-                                         43 jmh (benchmark harness),
-                                         44 jcstress (concurrency stress tests, from the class path),
-                                         45 api-compatibility (japicmp, revapi)
-                      Other languages    46 kotlin, 47 kotlin-quality, 48 kotlin-plugin,
-                                         49 ksp (a Kotlin symbol processor), 50 scala,
-                                         51 scala-quality, 52 groovy, 53 groovy-quality,
-                                         54 clojure (a pom.xml module beside src/main/clojure)
-                      At run time        55 agents (@jenesis.attach),
-                                         56 native-access (@jenesis.native),
-                                         57 native-access-layer (passed on to a layer),
-                                         58 native-image (GraalVM)
-                      Operating it       59 build-cache, 60 docker-isolation
-                      Extending it       61 custom-assembler, 62 custom-jmod, 63 internal-module,
-                                         64 external-module,
-                                         65 byte-buddy (Byte Buddy's plugins over the compiled classes),
-                                         66 project-plugins (hooks from a first check to release),
-                                         67 classifiers (variants a module of the build publishes,
+                                         42 code-coverage (JaCoCo, JFR, async-profiler),
+                                         43 pitest (mutation),
+                                         44 jmh (benchmark harness),
+                                         45 jcstress (concurrency stress tests, from the class path),
+                                         46 api-compatibility (japicmp, revapi)
+                      Other languages    47 kotlin, 48 kotlin-quality, 49 kotlin-plugin,
+                                         50 ksp (a Kotlin symbol processor), 51 scala,
+                                         52 scala-quality, 53 groovy, 54 groovy-quality,
+                                         55 clojure (a pom.xml module beside src/main/clojure)
+                      At run time        56 agents (@jenesis.attach),
+                                         57 native-access (@jenesis.native),
+                                         58 native-access-layer (passed on to a layer),
+                                         59 native-image (GraalVM)
+                      Operating it       60 build-cache, 61 docker-isolation
+                      Extending it       62 custom-assembler, 63 custom-jmod, 64 internal-module,
+                                         65 external-module,
+                                         66 byte-buddy (Byte Buddy's plugins over the compiled classes),
+                                         67 project-plugins (hooks from a first check to release),
+                                         68 classifiers (variants a module of the build publishes,
                                          selected by a sibling),
-                                         68 jni (a C library a plugin compiles against the headers),
-                                         69 custom-maven, 70 custom-modular,
-                                         71 custom-build (no Project at all)
-                      Shipping it        72 asciidoctor (AsciiDoc documents converted for the whole
+                                         69 jni (a C library a plugin compiles against the headers),
+                                         70 custom-maven, 71 custom-modular,
+                                         72 custom-build (no Project at all)
+                      Shipping it        73 asciidoctor (AsciiDoc documents converted for the whole
                                          project and staged beside its modules),
-                                         73 code-signing (jarsigner), 74 export (into the local repositories),
-                                         75 publishing (Maven Central),
-                                         76 credential-exchange (a repository or cache server
-                                         signed in to without a stored secret),
-                                         77 maven-plugin (a Maven plugin and its descriptor),
-                                         78 gradle-plugin (a Gradle plugin and its marker)
-                      Resolving it       79 module-convention (resolving what you published),
-                                         80, 81 discovery (a dependency resolved from its
+                                         74 maven-plugin (a Maven plugin and its descriptor),
+                                         75 gradle-plugin (a Gradle plugin and its marker),
+                                         76 code-signing (jarsigner), 77 export (into the local repositories),
+                                         78 publishing (Maven Central),
+                                         79 credential-exchange (a repository or cache server
+                                         signed in to without a stored secret)
+                      Resolving it       80 module-convention (resolving what you published),
+                                         81, 82 discovery (a dependency resolved from its
                                          publisher's own domain, as a module or by coordinate)
-                      Running it         82 jpx (run a released program, or a single source
+                      Running it         83 jpx (run a released program, or a single source
                                          file over the modules it imports, without building),
-                                         83 tools-api (a build inside another program's JVM),
-                                         84 jbang (a build as a JBang script)
-                      Many modules       85 module-defaults (the release and the BOMs of every
-                                         module, named once and replaced by a profile)
+                                         84 tools-api (a build inside another program's JVM),
+                                         85 jbang (a build as a JBang script)
 
                     The overview and the other pages: java build/jenesis/Make.java skill/start
                     """;

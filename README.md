@@ -241,7 +241,7 @@ Continuous integration
   - `sdk` - stages the jar, populates the SDKMAN layout and runs the `sdk/jenesis` and `sdk/jpx` script tests.
 
   A demo lane that sets `jbang: true` has JBang installed before it runs, as one that sets `jdk` has that JDK:
-  the `jbang` lane runs the script of `demo-84-jbang`, which compiles the engine of the commit through its
+  the `jbang` lane runs the script of `demo-85-jbang`, which compiles the engine of the commit through its
   `//SOURCES` line, and each alias of `jbang-catalog.json`, which runs the release the catalog names.
   `jbang-plain-java` runs the same script with `java` alone. `JbangCatalogTest` holds the catalog to one alias
   per tool, named after its command, with its main class and one release for all three.
@@ -302,7 +302,7 @@ mise installs again - the steps stay in `release.yml`. mise holds a new release 
 The last step moves the one file that names a release for [JBang](https://www.jbang.dev): `jbang-catalog.json`,
 whose three aliases run `build.jenesis:build.jenesis:<version>`. It rewrites the version on the head of `main`,
 whichever commit was released, and pushes that one commit with the workflow's own token, after JReleaser has
-published the release the catalog then names. Nothing else is touched: the script of `demo/demo-84-jbang` builds
+published the release the catalog then names. Nothing else is touched: the script of `demo/demo-85-jbang` builds
 with the sources of its checkout and names no release. A release below the version the catalog names leaves it
 alone. If `main` moved while the step ran, the push is refused and the step fails, and the same edit by hand
 finishes the release.

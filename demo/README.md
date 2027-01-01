@@ -82,59 +82,59 @@ Quick index
 | 30 | [`pinning`](demo-30-pinning/README.md)                            | What a pin records, and what strict pinning refuses                          | `java build/Demo.java`            |
 | 31 | [`openpgp`](demo-31-openpgp/README.md)                            | Declare the OpenPGP key that signs a dependency                              | `java build/Demo.java`            |
 | 32 | [`sigstore`](demo-32-sigstore/README.md)                          | Declare the Sigstore identity that released a dependency                     | `java build/Demo.java`            |
-| 33 | [`sbom`](demo-33-sbom/README.md)                                  | The CycloneDX bill of materials every build emits                            | `java build/jenesis/Make.java`    |
-| 34 | [`compliance`](demo-34-compliance/README.md)                      | Fail the build on a dependency license the policy denies                     | `java build/Demo.java`            |
-| 35 | [`vulnerabilities`](demo-35-vulnerabilities/README.md)            | Fail the build on a known vulnerability, queried from OSV                    | `java build/Demo.java`            |
-| 36 | [`reproducible`](demo-36-reproducible/README.md)                  | Build twice and compare every step, with a fingerprint over all of them      | `java -Djenesis.project.reproduce=target-reproduced build/jenesis/Make.java` |
-| 37 | [`java-quality`](demo-37-java-quality/README.md)                  | Checkstyle, PMD, SpotBugs, forbiddenapis, jdeps, formatters, license headers | `java build/jenesis/Make.java`    |
-| 38 | [`test-framework`](demo-38-test-framework/README.md)              | Run tests whose module names no engine, inferred or declared                 | `java build/jenesis/Make.java`    |
-| 39 | [`test-selection`](demo-39-test-selection/README.md)              | Re-run only the tests a change can reach                                     | `java build/Demo.java`            |
-| 40 | [`test-runs`](demo-40-test-runs/README.md)                        | Run the tests a dependency's jar holds, once per module that scans it        | `java build/jenesis/Make.java`    |
-| 41 | [`code-coverage`](demo-41-code-coverage/README.md)                | Record coverage with JaCoCo and render a report                              | `java build/jenesis/Make.java`    |
-| 42 | [`pitest`](demo-42-pitest/README.md)                              | Mutation testing with PIT                                                    | `java build/jenesis/Make.java`    |
-| 43 | [`jmh`](demo-43-jmh/README.md)                                    | Generate, compile and run a JMH benchmark                                    | `java build/jenesis/Execute.java` |
-| 44 | [`jcstress`](demo-44-jcstress/README.md)                          | Find a data race in concurrent code with a jcstress test                     | `java build/jenesis/Execute.java -m quick -r target/jcstress` |
-| 45 | [`api-compatibility`](demo-45-api-compatibility/README.md)        | Compare the jar against the last release with japicmp and revapi             | `java build/Demo.java`            |
-| 46 | [`kotlin`](demo-46-kotlin/README.md)                              | Java and Kotlin in one module                                                | `java build/jenesis/Make.java`    |
-| 47 | [`kotlin-quality`](demo-47-kotlin-quality/README.md)              | detekt, ktlint and ktfmt as plugins, each binding its config file           | `java build/jenesis/Make.java`    |
-| 48 | [`kotlin-plugin`](demo-48-kotlin-plugin/README.md)                | Run a Kotlin compiler plugin declared with `@jenesis.plugin`                 | `java build/jenesis/Make.java`    |
-| 49 | [`ksp`](demo-49-ksp/README.md)                                    | Run a Kotlin symbol processor over the module's sources                      | `java build/jenesis/Execute.java` |
-| 50 | [`scala`](demo-50-scala/README.md)                                | Java and Scala 3 in one module                                               | `java build/jenesis/Make.java`    |
-| 51 | [`scala-quality`](demo-51-scala-quality/README.md)                | Scalastyle and scalafmt as plugins, each binding its config file            | `java build/jenesis/Make.java`    |
-| 52 | [`groovy`](demo-52-groovy/README.md)                              | Java and Groovy in one module                                                | `java build/jenesis/Make.java`    |
-| 53 | [`groovy-quality`](demo-53-groovy-quality/README.md)              | CodeNarc as a plugin, binding its config file                                | `java build/jenesis/Make.java`    |
-| 54 | [`clojure`](demo-54-clojure/README.md)                            | Java and a Clojure namespace in one `pom.xml` module, compiled ahead of time | `java build/jenesis/Execute.java` |
-| 55 | [`agents`](demo-55-agents/README.md)                              | Attach a library as a Java agent with `@jenesis.attach`                      | `java build/Demo.java`            |
-| 56 | [`native-access`](demo-56-native-access/README.md)                | Grant native access with `@jenesis.native`, and discover what to redeclare  | `java build/jenesis/Execute.java` |
-| 57 | [`native-access-layer`](demo-57-native-access-layer/README.md)    | Grant a library native access, which it passes on to the modules of its layer | `java build/Demo.java`            |
-| 58 | [`native-image`](demo-58-native-image/README.md)                  | Compile the application into a GraalVM native binary                         | `java build/jenesis/Make.java`    |
-| 59 | [`build-cache`](demo-59-build-cache/README.md)                    | Serve step outputs from a cache shared across builds                         | `java build/jenesis/Make.java`    |
-| 60 | [`docker-isolation`](demo-60-docker-isolation/README.md)          | Confine the build and the program it produces to a container                 | `java build/jenesis/Make.java`    |
-| 61 | [`custom-assembler`](demo-61-custom-assembler/README.md)          | Wrap the assembler to preprocess sources before the regular flow             | `java build/Demo.java`            |
-| 62 | [`custom-jmod`](demo-62-custom-jmod/README.md)                    | Pack extra content into a `.jmod` and carry it into a packaged app           | `java build/Demo.java`            |
-| 63 | [`internal-module`](demo-63-internal-module/README.md)            | Move that preprocessing into a build module loaded from local source         | `java build/Demo.java`            |
-| 64 | [`external-module`](demo-64-external-module/README.md)            | Resolve the same build module as a published coordinate                      | `java build/Demo.java`            |
-| 65 | [`byte-buddy`](demo-65-byte-buddy/README.md)                      | Rewrite the compiled classes with Byte Buddy's plugins, from a project plugin | `java build/jenesis/Execute.java` |
-| 66 | [`project-plugins`](demo-66-project-plugins/README.md)            | Hook plugins into the build of the whole project, from a first check to release | `java build/jenesis/Make.java stage`|
-| 67 | [`classifiers`](demo-67-classifiers/README.md)                    | Publish variants of a module's jar, and run a sibling on one of them         | `java -Djenesis.make.profiles=platform-a build/jenesis/Execute.java` |
-| 68 | [`jni`](demo-68-jni/README.md)                                    | Compile a C library a native method calls, from a plugin of the project      | `java build/jenesis/Execute.java` |
-| 69 | [`custom-maven`](demo-69-custom-maven/README.md)                  | Drive a multi-module Maven build without `Project`                           | `java build/Demo.java`            |
-| 70 | [`custom-modular`](demo-70-custom-modular/README.md)              | The same for `module-info.java` modules                                      | `java build/Demo.java`            |
-| 71 | [`custom-build`](demo-71-custom-build/README.md)                  | No template at all: wire the build by hand                                   | `java build/Demo.java`            |
-| 72 | [`asciidoctor`](demo-72-asciidoctor/README.md)                    | Convert the project's AsciiDoc documents and stage them beside its modules   | `java build/jenesis/Make.java stage` |
-| 73 | [`code-signing`](demo-73-code-signing/README.md)                  | Sign the produced jar with `jarsigner`, keyed by the environment             | `java build/Demo.java`            |
-| 74 | [`export`](demo-74-export/README.md)                              | Install a build into the local repositories, for other projects to require   | `java build/jenesis/Make.java export`|
-| 75 | [`publishing`](demo-75-publishing/README.md)                      | Assemble a Maven Central ready bundle and resolve it back                    | `java build/Demo.java`            |
-| 76 | [`credential-exchange`](demo-76-credential-exchange/README.md)    | Sign a CI job in to a repository or cache server without a stored secret     | `java build/Demo.java`            |
-| 77 | [`maven-plugin`](demo-77-maven-plugin/README.md)                  | Build a Maven plugin, its descriptor written by Maven's own plugin tools      | `java build/jenesis/Make.java`    |
-| 78 | [`gradle-plugin`](demo-78-gradle-plugin/README.md)                | Build a Gradle plugin and stage the marker its ID is resolved by             | `java build/jenesis/Make.java stage` |
-| 79 | [`module-convention`](demo-79-module-convention/README.md)        | Resolve your own modules from your own Maven repository                      | `java build/Demo.java`            |
-| 80 | [`discovery-module`](demo-80-discovery-module/README.md)          | Resolve a module by what its domain says it is published as                  | `java build/jenesis/Execute.java` |
-| 81 | [`discovery-maven`](demo-81-discovery-maven/README.md)            | The same for a Maven dependency, from a release or a Maven repository        | `java build/jenesis/Execute.java` |
-| 82 | [`jpx`](demo-82-jpx/README.md)                                    | Run a released program, or a single source file, without building anything   | `java build/Demo.java`            |
-| 83 | [`tools-api`](demo-83-tools-api/README.md)                        | Run a build, or a published program, inside another program's JVM            | `java build/Demo.java`            |
-| 84 | [`jbang`](demo-84-jbang/README.md)                                | A build written as a JBang script, on the engine of its checkout             | `jbang build/Demo.java`           |
-| 85 | [`module-defaults`](demo-85-module-defaults/README.md)            | Name the release and the versions of every module once, per profile          | `java build/jenesis/Execute.java` |
+| 33 | [`module-defaults`](demo-33-module-defaults/README.md)            | Name the release and the versions of every module once, per profile          | `java build/jenesis/Execute.java` |
+| 34 | [`sbom`](demo-34-sbom/README.md)                                  | The CycloneDX bill of materials every build emits                            | `java build/jenesis/Make.java`    |
+| 35 | [`compliance`](demo-35-compliance/README.md)                      | Fail the build on a dependency license the policy denies                     | `java build/Demo.java`            |
+| 36 | [`vulnerabilities`](demo-36-vulnerabilities/README.md)            | Fail the build on a known vulnerability, queried from OSV                    | `java build/Demo.java`            |
+| 37 | [`reproducible`](demo-37-reproducible/README.md)                  | Build twice and compare every step, with a fingerprint over all of them      | `java -Djenesis.project.reproduce=target-reproduced build/jenesis/Make.java` |
+| 38 | [`java-quality`](demo-38-java-quality/README.md)                  | Checkstyle, PMD, SpotBugs, forbiddenapis, jdeps, formatters, license headers | `java build/jenesis/Make.java`    |
+| 39 | [`test-framework`](demo-39-test-framework/README.md)              | Run tests whose module names no engine, inferred or declared                 | `java build/jenesis/Make.java`    |
+| 40 | [`test-selection`](demo-40-test-selection/README.md)              | Re-run only the tests a change can reach                                     | `java build/Demo.java`            |
+| 41 | [`test-runs`](demo-41-test-runs/README.md)                        | Run the tests a dependency's jar holds, once per module that scans it        | `java build/jenesis/Make.java`    |
+| 42 | [`code-coverage`](demo-42-code-coverage/README.md)                | Record coverage with JaCoCo and render a report                              | `java build/jenesis/Make.java`    |
+| 43 | [`pitest`](demo-43-pitest/README.md)                              | Mutation testing with PIT                                                    | `java build/jenesis/Make.java`    |
+| 44 | [`jmh`](demo-44-jmh/README.md)                                    | Generate, compile and run a JMH benchmark                                    | `java build/jenesis/Execute.java` |
+| 45 | [`jcstress`](demo-45-jcstress/README.md)                          | Find a data race in concurrent code with a jcstress test                     | `java build/jenesis/Execute.java -m quick -r target/jcstress` |
+| 46 | [`api-compatibility`](demo-46-api-compatibility/README.md)        | Compare the jar against the last release with japicmp and revapi             | `java build/Demo.java`            |
+| 47 | [`kotlin`](demo-47-kotlin/README.md)                              | Java and Kotlin in one module                                                | `java build/jenesis/Make.java`    |
+| 48 | [`kotlin-quality`](demo-48-kotlin-quality/README.md)              | detekt, ktlint and ktfmt as plugins, each binding its config file           | `java build/jenesis/Make.java`    |
+| 49 | [`kotlin-plugin`](demo-49-kotlin-plugin/README.md)                | Run a Kotlin compiler plugin declared with `@jenesis.plugin`                 | `java build/jenesis/Make.java`    |
+| 50 | [`ksp`](demo-50-ksp/README.md)                                    | Run a Kotlin symbol processor over the module's sources                      | `java build/jenesis/Execute.java` |
+| 51 | [`scala`](demo-51-scala/README.md)                                | Java and Scala 3 in one module                                               | `java build/jenesis/Make.java`    |
+| 52 | [`scala-quality`](demo-52-scala-quality/README.md)                | Scalastyle and scalafmt as plugins, each binding its config file            | `java build/jenesis/Make.java`    |
+| 53 | [`groovy`](demo-53-groovy/README.md)                              | Java and Groovy in one module                                                | `java build/jenesis/Make.java`    |
+| 54 | [`groovy-quality`](demo-54-groovy-quality/README.md)              | CodeNarc as a plugin, binding its config file                                | `java build/jenesis/Make.java`    |
+| 55 | [`clojure`](demo-55-clojure/README.md)                            | Java and a Clojure namespace in one `pom.xml` module, compiled ahead of time | `java build/jenesis/Execute.java` |
+| 56 | [`agents`](demo-56-agents/README.md)                              | Attach a library as a Java agent with `@jenesis.attach`                      | `java build/Demo.java`            |
+| 57 | [`native-access`](demo-57-native-access/README.md)                | Grant native access with `@jenesis.native`, and discover what to redeclare  | `java build/jenesis/Execute.java` |
+| 58 | [`native-access-layer`](demo-58-native-access-layer/README.md)    | Grant a library native access, which it passes on to the modules of its layer | `java build/Demo.java`            |
+| 59 | [`native-image`](demo-59-native-image/README.md)                  | Compile the application into a GraalVM native binary                         | `java build/jenesis/Make.java`    |
+| 60 | [`build-cache`](demo-60-build-cache/README.md)                    | Serve step outputs from a cache shared across builds                         | `java build/jenesis/Make.java`    |
+| 61 | [`docker-isolation`](demo-61-docker-isolation/README.md)          | Confine the build and the program it produces to a container                 | `java build/jenesis/Make.java`    |
+| 62 | [`custom-assembler`](demo-62-custom-assembler/README.md)          | Wrap the assembler to preprocess sources before the regular flow             | `java build/Demo.java`            |
+| 63 | [`custom-jmod`](demo-63-custom-jmod/README.md)                    | Pack extra content into a `.jmod` and carry it into a packaged app           | `java build/Demo.java`            |
+| 64 | [`internal-module`](demo-64-internal-module/README.md)            | Move that preprocessing into a build module loaded from local source         | `java build/Demo.java`            |
+| 65 | [`external-module`](demo-65-external-module/README.md)            | Resolve the same build module as a published coordinate                      | `java build/Demo.java`            |
+| 66 | [`byte-buddy`](demo-66-byte-buddy/README.md)                      | Rewrite the compiled classes with Byte Buddy's plugins, from a project plugin | `java build/jenesis/Execute.java` |
+| 67 | [`project-plugins`](demo-67-project-plugins/README.md)            | Hook plugins into the build of the whole project, from a first check to release | `java build/jenesis/Make.java stage`|
+| 68 | [`classifiers`](demo-68-classifiers/README.md)                    | Publish variants of a module's jar, and run a sibling on one of them         | `java -Djenesis.make.profiles=platform-a build/jenesis/Execute.java` |
+| 69 | [`jni`](demo-69-jni/README.md)                                    | Compile a C library a native method calls, from a plugin of the project      | `java build/jenesis/Execute.java` |
+| 70 | [`custom-maven`](demo-70-custom-maven/README.md)                  | Drive a multi-module Maven build without `Project`                           | `java build/Demo.java`            |
+| 71 | [`custom-modular`](demo-71-custom-modular/README.md)              | The same for `module-info.java` modules                                      | `java build/Demo.java`            |
+| 72 | [`custom-build`](demo-72-custom-build/README.md)                  | No template at all: wire the build by hand                                   | `java build/Demo.java`            |
+| 73 | [`asciidoctor`](demo-73-asciidoctor/README.md)                    | Convert the project's AsciiDoc documents and stage them beside its modules   | `java build/jenesis/Make.java stage` |
+| 74 | [`maven-plugin`](demo-74-maven-plugin/README.md)                  | Build a Maven plugin, its descriptor written by Maven's own plugin tools      | `java build/jenesis/Make.java`    |
+| 75 | [`gradle-plugin`](demo-75-gradle-plugin/README.md)                | Build a Gradle plugin and stage the marker its ID is resolved by             | `java build/jenesis/Make.java stage` |
+| 76 | [`code-signing`](demo-76-code-signing/README.md)                  | Sign the produced jar with `jarsigner`, keyed by the environment             | `java build/Demo.java`            |
+| 77 | [`export`](demo-77-export/README.md)                              | Install a build into the local repositories, for other projects to require   | `java build/jenesis/Make.java export`|
+| 78 | [`publishing`](demo-78-publishing/README.md)                      | Assemble a Maven Central ready bundle and resolve it back                    | `java build/Demo.java`            |
+| 79 | [`credential-exchange`](demo-79-credential-exchange/README.md)    | Sign a CI job in to a repository or cache server without a stored secret     | `java build/Demo.java`            |
+| 80 | [`module-convention`](demo-80-module-convention/README.md)        | Resolve your own modules from your own Maven repository                      | `java build/Demo.java`            |
+| 81 | [`discovery-module`](demo-81-discovery-module/README.md)          | Resolve a module by what its domain says it is published as                  | `java build/jenesis/Execute.java` |
+| 82 | [`discovery-maven`](demo-82-discovery-maven/README.md)            | The same for a Maven dependency, from a release or a Maven repository        | `java build/jenesis/Execute.java` |
+| 83 | [`jpx`](demo-83-jpx/README.md)                                    | Run a released program, or a single source file, without building anything   | `java build/Demo.java`            |
+| 84 | [`tools-api`](demo-84-tools-api/README.md)                        | Run a build, or a published program, inside another program's JVM            | `java build/Demo.java`            |
+| 85 | [`jbang`](demo-85-jbang/README.md)                                | A build written as a JBang script, on the engine of its checkout             | `jbang build/Demo.java`           |
 
 ## 1. A single Maven project - [`java-pom`](demo-01-java-pom/README.md)
 
@@ -600,7 +600,21 @@ was built from, which moves with every version - so one line covers every future
 release. Declaring another repository blocks the build even though the bundle it
 finds is genuine. Nothing is installed and no key is fetched.
 
-## 26. Software bill of materials - [`sbom`](demo-33-sbom/README.md)
+## 26. What every module has in common - [`module-defaults`](demo-33-module-defaults/README.md)
+
+A build of many modules repeats the same tags in each `module-info.java`.
+`module-defaults` names them once, in `jenesis.properties`:
+
+    jenesis.project.release=21
+    jenesis.dependency.boms=pin-stable.properties
+
+Every module compiles for that release and resolves the versions of that file, unless
+it declares its own: a `@jenesis.release` replaces the setting, and a `@jenesis.bom`
+is imported after it, so that it wins. `jenesis.dependency.signatures` does the same
+for `@jenesis.signature` lists. The demo's `next` profile names a newer release and
+another file, which moves the whole build to both without a change to any module.
+
+## 27. Software bill of materials - [`sbom`](demo-34-sbom/README.md)
 
 Every build emits a CycloneDX bill of materials. An optional `sbom.properties`
 picks the format, and `-Djenesis.sbom.cyclonedx=false` turns it off without a
@@ -612,7 +626,7 @@ It lands three ways: embedded in the jar under `META-INF/sbom/`, collected by
 `stage` into `target/stage/reports/sbom/`, and attached beside the POM as
 `<artifact>-<version>-cyclonedx.json`, so `export` publishes it with the release.
 
-## 27. Licenses and known vulnerabilities - [`compliance`](demo-34-compliance/README.md), [`vulnerabilities`](demo-35-vulnerabilities/README.md)
+## 28. Licenses and known vulnerabilities - [`compliance`](demo-35-compliance/README.md), [`vulnerabilities`](demo-36-vulnerabilities/README.md)
 
 Two gates over the dependencies you ship, each turned on by a file in the
 configuration directory and each writing a report under `reports/compliance/`.
@@ -640,7 +654,7 @@ The demo ships a deliberately vulnerable `log4j-core` 2.14.1, so the build fails
 on Log4Shell. The query runs only when the file is present, so a build never
 reaches OSV unless you ask it to.
 
-## 28. The same bytes on every machine - [`reproducible`](demo-36-reproducible/README.md)
+## 29. The same bytes on every machine - [`reproducible`](demo-37-reproducible/README.md)
 
 What you publish, anyone holding the sources should be able to build again and
 get the same bytes. `reproducible` checks that by building twice: the second
@@ -658,7 +672,7 @@ release commit - and the fingerprint moves with it:
 
     jenesis.archive.timestamp=2026-09-01T12:00:00Z
 
-## 29. Code quality for Java - [`java-quality`](demo-37-java-quality/README.md)
+## 30. Code quality for Java - [`java-quality`](demo-38-java-quality/README.md)
 
 `java-quality` turns a set of tools on without a build script. Checkstyle and PMD
 lint the sources and google-java-format verifies their layout, and SpotBugs and
@@ -681,7 +695,7 @@ switches it on and declares the recipes that run, and the same switch applies wh
 they would change. Where a `<tool>.properties` is found, it alone decides, and the
 tool's conventional file is read only as its `configuration=` names it.
 
-## 30. The framework that runs the tests - [`test-framework`](demo-38-test-framework/README.md)
+## 31. The framework that runs the tests - [`test-framework`](demo-39-test-framework/README.md)
 
 Which framework a module's tests are written against follows from what it
 resolves - the Jupiter API marks the JUnit Platform, `junit` marks JUnit 4,
@@ -703,7 +717,7 @@ The demo ships that file under a profile, so both paths stay runnable:
 
     java -Djenesis.make.profiles=explicit build/jenesis/Make.java
 
-## 31. Which tests run - [`test-selection`](demo-39-test-selection/README.md), [`test-runs`](demo-40-test-runs/README.md)
+## 32. Which tests run - [`test-selection`](demo-40-test-selection/README.md), [`test-runs`](demo-41-test-runs/README.md)
 
 `test-selection` re-runs only the test classes a change can reach, which is worth
 having in a watch loop and not in continuous integration, runs them first
@@ -725,7 +739,7 @@ of its own. A second run is a module, selected, cached and reported on its own.
 A `pom.xml` build names the scanned dependency in the same `scan` key, as
 `<groupId>/<artifactId>`, which the demo's `maven/` folder shows.
 
-## 32. What the tests are worth - [`code-coverage`](demo-41-code-coverage/README.md), [`pitest`](demo-42-pitest/README.md)
+## 33. What the tests are worth - [`code-coverage`](demo-42-code-coverage/README.md), [`pitest`](demo-43-pitest/README.md)
 
 `code-coverage` records which lines the tests exercise and renders an HTML and
 XML report, from the JaCoCo plugin, which a `jacoco.properties` in the
@@ -738,7 +752,7 @@ with the PIT plugin, which a `pitest.properties` switches on, PIT seeds faults
 into the code, re-runs the tests against each one, and reports which survived.
 A surviving mutant is behaviour no test pins down.
 
-## 33. Benchmarks and concurrency - [`jmh`](demo-43-jmh/README.md), [`jcstress`](demo-44-jcstress/README.md)
+## 34. Benchmarks and concurrency - [`jmh`](demo-44-jmh/README.md), [`jcstress`](demo-45-jcstress/README.md)
 
 `jmh` builds and runs a benchmark. The harness is generated by an annotation
 processor, `@jenesis.alias` gives `jmh-core` the module name it does not ship,
@@ -756,7 +770,7 @@ a module that runs from the class path, and its arguments go to jcstress:
 
 An outcome the test marks as forbidden fails the run with exit code 1.
 
-## 34. Guarding a published API - [`api-compatibility`](demo-45-api-compatibility/README.md)
+## 35. Guarding a published API - [`api-compatibility`](demo-46-api-compatibility/README.md)
 
 japicmp, switched on by an empty `japicmp.properties`, makes the build compare the
 bytecode of the jar it
@@ -778,7 +792,7 @@ A `revapi.properties` runs revapi against the same baseline, reporting every
 difference from the severity it names in `reports/revapi/revapi.json`; the demo
 asks for `severity=non-breaking`, so the added overload is reported as well.
 
-## 35. Kotlin - [`kotlin`](demo-46-kotlin/README.md), [`kotlin-quality`](demo-47-kotlin-quality/README.md), [`kotlin-plugin`](demo-48-kotlin-plugin/README.md)
+## 36. Kotlin - [`kotlin`](demo-47-kotlin/README.md), [`kotlin-quality`](demo-48-kotlin-quality/README.md), [`kotlin-plugin`](demo-49-kotlin-plugin/README.md)
 
 Other JVM languages need one line of `jenesis.plugins.properties` beyond their
 sources, naming the plugin of the hook point `language` that compiles them:
@@ -805,7 +819,7 @@ instead, whose `ktfmt.properties` names its style.
 The kotlinx.serialization plugin then generates `Point.serializer()` for an
 `@Serializable` data class; delete the line and the build fails.
 
-## 36. Kotlin symbol processing - [`ksp`](demo-49-ksp/README.md)
+## 37. Kotlin symbol processing - [`ksp`](demo-50-ksp/README.md)
 
 The KSP plugin runs where its `ksp.properties` is found, and its processors
 are named like a compiler plugin, in the group `ksp:processor`:
@@ -859,7 +873,7 @@ named after the plugin (`kotlin:tool`, `scala:tool`, `groovy:tool`, `antlr:tool`
 so a tool's closure never mixes with the program's. `pin` writes each group
 separately.
 
-## 37. Scala - [`scala`](demo-50-scala/README.md), [`scala-quality`](demo-51-scala-quality/README.md)
+## 38. Scala - [`scala`](demo-51-scala/README.md), [`scala-quality`](demo-52-scala-quality/README.md)
 
 Scala works the same way, named as `scala+language=build.jenesis.plugin.scala`: a
 module that mixes Java and Scala exports a pure-Scala package, and the compiler is
@@ -867,7 +881,7 @@ pinned in a `scala` group. `scala-quality` lints with Scalastyle and scalafmt,
 switched on by the `scalastyle-config.xml` and the `.scalafmt.conf` of its
 configuration folder, with scalafmt doubling as the formatter.
 
-## 38. Groovy - [`groovy`](demo-52-groovy/README.md), [`groovy-quality`](demo-53-groovy-quality/README.md)
+## 39. Groovy - [`groovy`](demo-53-groovy/README.md), [`groovy-quality`](demo-54-groovy-quality/README.md)
 
 Groovy follows the same pattern, named as `groovy+language=build.jenesis.plugin.groovy`,
 with one restriction: an exported package needs at least one Java type in it, which
@@ -875,7 +889,7 @@ the demo's own README explains. The compiler is pinned in a `groovy` group.
 `groovy-quality` lints with CodeNarc, switched on by the `codenarc.xml` of its
 configuration folder; there is no Groovy formatter.
 
-## 39. Clojure - [`clojure`](demo-54-clojure/README.md)
+## 40. Clojure - [`clojure`](demo-55-clojure/README.md)
 
 Clojure joins Kotlin, Scala and Groovy as an official plugin the build resolves by
 itself, as `module/build.jenesis.plugin.clojure`, in every module that holds a
@@ -886,7 +900,7 @@ namespace after `javac`, so it calls the module's Java type. It compiles with th
 tied to the Clojure that compiled them, and ships each source beside its classes.
 `-Djenesis.clojure.language=false` leaves the plugin out.
 
-## 40. Attaching Java agents - [`agents`](demo-55-agents/README.md)
+## 41. Attaching Java agents - [`agents`](demo-56-agents/README.md)
 
 Some libraries have to run as a `-javaagent` rather than be called through an
 API. `@jenesis.attach` declares one next to the execution it belongs to:
@@ -902,7 +916,7 @@ follows the pin grammar without a version, anything after it is the agent's own
 option string, and the jar must carry a `Premain-Class`. A `pom.xml` project
 declares the same in a `<!--jenesis.attach ... -->` comment block.
 
-## 41. Granting native access - [`native-access`](demo-56-native-access/README.md)
+## 42. Granting native access - [`native-access`](demo-57-native-access/README.md)
 
 Calling native code through the foreign function API or JNI needs
 `--enable-native-access`, and whether a program calls it is decided by the
@@ -918,7 +932,7 @@ application that runs such a module names the same module again.
 grant, and `strict` fails the build on it. A `pom.xml` project declares the same
 in a `<!--jenesis.native ... -->` comment block.
 
-## 42. Native access in a layer - [`native-access-layer`](demo-57-native-access-layer/README.md)
+## 43. Native access in a layer - [`native-access-layer`](demo-58-native-access-layer/README.md)
 
 A library that keeps a module in a layer, as in `module-layers`, hides it from
 the application that uses the library. When that module needs native access, the
@@ -930,7 +944,7 @@ and the application grants access to the library alone, as it would a library
 that had shaded the module. `jenesis.dependency.native` asks for the library,
 never for the module in its layer.
 
-## 43. Ahead-of-time native image - [`native-image`](demo-58-native-image/README.md)
+## 44. Ahead-of-time native image - [`native-image`](demo-59-native-image/README.md)
 
 Where `jpackage` bundles your bytecode with a trimmed JVM, GraalVM
 `native-image` compiles the program and the runtime it touches into a single
@@ -951,7 +965,7 @@ Native image is an alternative to `jpackage`, not a successor: `jpackage` for a
 faithful bundle of the JVM you tested against, native image when startup and
 footprint dominate. It needs GraalVM, so it is a local exercise.
 
-## 44. A shared build cache - [`build-cache`](demo-59-build-cache/README.md)
+## 45. A shared build cache - [`build-cache`](demo-60-build-cache/README.md)
 
 Every build is already incremental under `target/`. A shared cache outside
 `target/` goes one step further and hands a step its finished output instead of
@@ -971,7 +985,7 @@ An optional `cache.properties` at the cache root caps and prunes it (`steps`,
 `versions`, `size` with `lru` eviction, `compressed`, and `read`/`write`
 toggles - `write=false` for a read-only consumer).
 
-## 45. Confining the build with Docker - [`docker-isolation`](demo-60-docker-isolation/README.md)
+## 46. Confining the build with Docker - [`docker-isolation`](demo-61-docker-isolation/README.md)
 
 A build runs your tests and whatever they pull in, and the artifact it produces
 has a `main` that runs later - all with your rights. This demo's test and its
@@ -986,7 +1000,7 @@ The local repositories are mounted read-only, so dependencies have to be cached
 already and `export` does not work inside the container. It needs a Docker
 daemon, so it is a local exercise.
 
-## 46. Customizing the build - [`custom-assembler`](demo-61-custom-assembler/README.md), [`custom-jmod`](demo-62-custom-jmod/README.md)
+## 47. Customizing the build - [`custom-assembler`](demo-62-custom-assembler/README.md), [`custom-jmod`](demo-63-custom-jmod/README.md)
 
 The next demos open up the template, and each is launched with
 `java build/Demo.java`. `custom-assembler` keeps the standard flow but wraps the
@@ -1007,7 +1021,7 @@ and adds a step that emits a configuration directory, which travels with the jmo
 into the linked runtime and into the packaged application, where the program
 reads it back from its own `<java.home>/conf/` - content a jar cannot carry.
 
-## 47. Plugins - [`internal-module`](demo-63-internal-module/README.md), [`external-module`](demo-64-external-module/README.md)
+## 48. Plugins - [`internal-module`](demo-64-internal-module/README.md), [`external-module`](demo-65-external-module/README.md)
 
 A plugin adds to the stock build without an entry point of its own. It is named in
 one line of `jenesis.plugins.properties`, beside `jenesis.properties`, with the
@@ -1026,7 +1040,7 @@ name and resolved from a repository instead of compiled from source. Build logic
 is just another module: written inline, loaded from source, or consumed as a
 published one.
 
-## 48. A plugin on a library's API - [`byte-buddy`](demo-65-byte-buddy/README.md)
+## 49. A plugin on a library's API - [`byte-buddy`](demo-66-byte-buddy/README.md)
 
 The plugins of the `internal-module` demo write sources. A plugin of
 `binary/transform` runs after the compilers instead and rewrites the classes they
@@ -1042,7 +1056,7 @@ class it leaves alone reaches the jar as `javac` compiled it. Byte Buddy resolve
 into the plugin's own module layer, and the application only compiles against its
 annotations.
 
-## 49. Plugins for the whole project - [`project-plugins`](demo-66-project-plugins/README.md)
+## 50. Plugins for the whole project - [`project-plugins`](demo-67-project-plugins/README.md)
 
 The plugins of the `internal-module` demo join one module of the build. This demo
 hooks plugins into the build of the whole project instead, one for each point:
@@ -1066,7 +1080,7 @@ under `plugin` runs only when it is named, as `plugin/lines`, without a build. T
 values from `jenesis.plugins.arguments.properties`, and `pin` records their own
 closures in `jenesis.plugins.pin.properties`.
 
-## 50. Variants of a module's jar - [`classifiers`](demo-67-classifiers/README.md)
+## 51. Variants of a module's jar - [`classifiers`](demo-68-classifiers/README.md)
 
 Some libraries publish more than one jar under their coordinate: the jar itself,
 and variants told apart by a classifier that add what one platform needs, as
@@ -1083,7 +1097,7 @@ with the classifier qualifier of a pin that `platform-guard` introduced,
 `@jenesis.pin demo.natives :platform-a`; the variant then takes the jar's place on
 every path the consumer is built and run with.
 
-## 51. A C library beside the Java code - [`jni`](demo-68-jni/README.md)
+## 52. A C library beside the Java code - [`jni`](demo-69-jni/README.md)
 
 A native method needs a JNI header to compile its C side against and a library
 the module loads at run time. A plugin of the project at `binary/compiled` builds
@@ -1098,7 +1112,7 @@ The application grants itself native access with `@jenesis.native demo.adder`,
 since loading a library is a restricted method. A library for several platforms
 is built on each and published as a variant of the jar.
 
-## 52. Driving the build without `Project` - [`custom-maven`](demo-69-custom-maven/README.md), [`custom-modular`](demo-70-custom-modular/README.md)
+## 53. Driving the build without `Project` - [`custom-maven`](demo-70-custom-maven/README.md), [`custom-modular`](demo-71-custom-modular/README.md)
 
 These two drive a multi-module build from a hand-written `build/Demo.java`, with
 no layout and no goals, while reusing the whole standard toolchain:
@@ -1112,7 +1126,7 @@ no layout and no goals, while reusing the whole standard toolchain:
 `module-info.java` modules. The three-argument `make` discovers the modules and
 supplies the defaults a normal build would configure.
 
-## 53. Dropping the template entirely - [`custom-build`](demo-71-custom-build/README.md)
+## 54. Dropping the template entirely - [`custom-build`](demo-72-custom-build/README.md)
 
 The last of the customization demos removes the template altogether and wires the
 build by hand in one `main` method - no `pom.xml`, no `module-info.java`, just
@@ -1123,7 +1137,7 @@ model:
     java build/Demo.java
     java -cp target/jar/output/artifacts/classes.jar sample.Sample
 
-## 54. The project's own documents - [`asciidoctor`](demo-72-asciidoctor/README.md)
+## 55. The project's own documents - [`asciidoctor`](demo-73-asciidoctor/README.md)
 
 A project's manual is written beside its code and published with it. An
 `asciidoctor.properties` in the configuration folder names the folder of AsciiDoc
@@ -1138,7 +1152,32 @@ included, and every other file is copied as it stands. The other lines of the fi
 set AsciiDoc attributes (`attribute.<name>=<value>`), the backend and the output
 folder.
 
-## 55. Signing the jar you publish - [`code-signing`](demo-73-code-signing/README.md)
+## 56. A Maven plugin - [`maven-plugin`](demo-74-maven-plugin/README.md)
+
+A Maven plugin is a jar whose `META-INF/maven/plugin.xml` describes its mojos.
+The module declares `maven-plugin-api` and `maven-plugin-annotations` in scope
+`provided` and keeps the packaging `jar`, and a `mavenplugin.properties` in its
+configuration folder has Maven's own plugin tools describe the compiled mojos,
+taking the descriptions from their javadoc:
+
+    java build/jenesis/Make.java
+    # META-INF/maven/plugin.xml in the module's jar
+
+The jar, staged, installs into a Maven repository as it stands, and Maven runs its
+goals.
+
+## 57. A Gradle plugin - [`gradle-plugin`](demo-75-gradle-plugin/README.md)
+
+A Gradle plugin is a jar that names each plugin it implements in a
+`META-INF/gradle-plugins/<id>.properties` among its resources, compiled against
+the Gradle API in scope `provided`. A `gradleplugin.properties` in the
+configuration folder stages, beside the jar, the marker that Gradle's `plugins`
+block resolves the ID by:
+
+    java build/jenesis/Make.java stage
+    # target/stage/maven/output/demo/greet/demo.greet.gradle.plugin/1.0/demo.greet.gradle.plugin-1.0.pom
+
+## 58. Signing the jar you publish - [`code-signing`](demo-76-code-signing/README.md)
 
 Where `openpgp` and `sigstore` ask who produced the dependencies coming in,
 `code-signing` answers the same question about what goes out, and answers it
@@ -1161,7 +1200,7 @@ The password is never a value: `storepass` takes `env <variable>` or
 `file <path>`, and anything else is refused. The signed jar replaces the unsigned
 one before the inventory, the staged repositories or a publication ever see it.
 
-## 56. Requiring a build from another local project - [`export`](demo-74-export/README.md)
+## 59. Requiring a build from another local project - [`export`](demo-77-export/README.md)
 
 Before anything is published, `export` installs what `stage` laid out into this
 machine's local repositories: the modular tree into `~/.jenesis`, the Maven tree
@@ -1178,7 +1217,7 @@ and pinning that version fixes the dependency. A consumer resolves again when wh
 it declares changes, not when a new export appears, so `jenesis.executor.rebuild`
 is how it takes one.
 
-## 57. Publishing to Maven Central - [`publishing`](demo-75-publishing/README.md)
+## 60. Publishing to Maven Central - [`publishing`](demo-78-publishing/README.md)
 
 Publishing is two jobs - produce a correct bundle and upload it - and Jenesis
 does the first. A `module-info.java` plus a `project.properties` supply the
@@ -1199,7 +1238,7 @@ is reached by `release` itself once `jenesis.deploy.uri` names it, as
 `maven-metadata.xml` merged with the repository's, a SNAPSHOT under a unique
 timestamped name. The demo releases into a small repository on this machine.
 
-## 58. Signing in without a stored secret - [`credential-exchange`](demo-76-credential-exchange/README.md)
+## 61. Signing in without a stored secret - [`credential-exchange`](demo-79-credential-exchange/README.md)
 
 A CI job needs no stored token to reach a private repository or a cache server.
 `-Djenesis.cache.exchange=/api/token` has the build post the identity token its CI
@@ -1213,32 +1252,7 @@ server whose request differs is described by `encoding` and `parameters`, as JFr
 Artifactory is, and any other is asked by a helper program. The demo runs three
 builds against a stand-in server that admits only a token it issued.
 
-## 59. A Maven plugin - [`maven-plugin`](demo-77-maven-plugin/README.md)
-
-A Maven plugin is a jar whose `META-INF/maven/plugin.xml` describes its mojos.
-The module declares `maven-plugin-api` and `maven-plugin-annotations` in scope
-`provided` and keeps the packaging `jar`, and a `mavenplugin.properties` in its
-configuration folder has Maven's own plugin tools describe the compiled mojos,
-taking the descriptions from their javadoc:
-
-    java build/jenesis/Make.java
-    # META-INF/maven/plugin.xml in the module's jar
-
-The jar, staged, installs into a Maven repository as it stands, and Maven runs its
-goals.
-
-## 60. A Gradle plugin - [`gradle-plugin`](demo-78-gradle-plugin/README.md)
-
-A Gradle plugin is a jar that names each plugin it implements in a
-`META-INF/gradle-plugins/<id>.properties` among its resources, compiled against
-the Gradle API in scope `provided`. A `gradleplugin.properties` in the
-configuration folder stages, beside the jar, the marker that Gradle's `plugins`
-block resolves the ID by:
-
-    java build/jenesis/Make.java stage
-    # target/stage/maven/output/demo/greet/demo.greet.gradle.plugin/1.0/demo.greet.gradle.plugin-1.0.pom
-
-## 61. Your own modules from your own Maven repository - [`module-convention`](demo-79-module-convention/README.md)
+## 62. Your own modules from your own Maven repository - [`module-convention`](demo-80-module-convention/README.md)
 
 `publishing` showed the coordinate a module is published under: the groupId from
 the first two dotted segments of its name, the artifactId from the whole name.
@@ -1255,7 +1269,7 @@ group reaches into the name is configuration too:
 
     jenesis.maven.segments=3
 
-## 62. Asking a module's domain how it is published - [`discovery-module`](demo-80-discovery-module/README.md)
+## 63. Asking a module's domain how it is published - [`discovery-module`](demo-81-discovery-module/README.md)
 
 A module name is a reversed domain, and `discovery-module` lets that domain say how
 the module is published. With discovery switched on, a `requires build.jenesis` is
@@ -1281,7 +1295,7 @@ back. With the remotes in place, `<key>.since` and `<key>.suffixes` leave other
 versions to them and a module whose domain publishes nothing resolves as before; the
 pin still decides what is accepted.
 
-## 63. The same for a Maven dependency - [`discovery-maven`](demo-81-discovery-maven/README.md)
+## 64. The same for a Maven dependency - [`discovery-maven`](demo-82-discovery-maven/README.md)
 
 A groupId is a reversed domain too, and `discovery-maven` resolves a `pom.xml`
 dependency on Jenesis from the `maven` key beside the module's:
@@ -1294,7 +1308,7 @@ Maven repository, whose metadata is merged with that of the Maven remotes. A fil
 the location does not hold is asked of the Maven remotes - here none, as the demo
 names no remote either.
 
-## 64. Running a released program - [`jpx`](demo-82-jpx/README.md)
+## 65. Running a released program - [`jpx`](demo-83-jpx/README.md)
 
 Every demo so far built something. `jpx` builds nothing: it resolves a published
 module or Maven artifact, installs its runtime closure once under
@@ -1338,7 +1352,7 @@ ahead-of-time cache of what the first run loaded, for a published program as wel
     jpx --compile Students.java ada alan
     jpx --aot org.junit.platform.console@6.1.3 --version
 
-## 65. Running a build from another program - [`tools-api`](demo-83-tools-api/README.md)
+## 66. Running a build from another program - [`tools-api`](demo-84-tools-api/README.md)
 
 A build does not have to be a process of its own. `build.jenesis` publishes three
 `java.util.spi.ToolProvider` tools, named after the commands they answer to, so a
@@ -1361,7 +1375,7 @@ build runs in - naming another JDK with `jenesis.toolchain.version`, or a contai
 with `jenesis.project.docker` or `jenesis.execute.docker` - and each is refused by
 name rather than ignored. Reach for the `jenesis` command there.
 
-## 66. A build as a JBang script - [`jbang`](demo-84-jbang/README.md)
+## 67. A build as a JBang script - [`jbang`](demo-85-jbang/README.md)
 
 A build program can be a [JBang](https://www.jbang.dev) script, and a project of
 your own then carries no `build/jenesis` folder: the first lines of its script name
@@ -1383,17 +1397,3 @@ The repository's `jbang-catalog.json` offers the released commands the same way,
 without a script: `jbang jenesis-make@jenesis/jenesis` builds the project in the
 current folder, `jenesis-exec@jenesis/jenesis` builds and runs it, and
 `jpx@jenesis/jenesis` runs a published program.
-
-## 67. What every module has in common - [`module-defaults`](demo-85-module-defaults/README.md)
-
-A build of many modules repeats the same tags in each `module-info.java`.
-`module-defaults` names them once, in `jenesis.properties`:
-
-    jenesis.project.release=21
-    jenesis.dependency.boms=pin-stable.properties
-
-Every module compiles for that release and resolves the versions of that file, unless
-it declares its own: a `@jenesis.release` replaces the setting, and a `@jenesis.bom`
-is imported after it, so that it wins. `jenesis.dependency.signatures` does the same
-for `@jenesis.signature` lists. The demo's `next` profile names a newer release and
-another file, which moves the whole build to both without a change to any module.
