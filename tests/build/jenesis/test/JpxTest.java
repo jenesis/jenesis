@@ -1298,7 +1298,7 @@ public class JpxTest {
                 }
                 """);
 
-        Process process = agent("Agent.java", "one", "two words");
+        Process process = agent(null, "Agent.java", "one", "two words");
         String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
 
         assertThat(process.waitFor()).as(output).isEqualTo(3);
@@ -1323,7 +1323,7 @@ public class JpxTest {
                 }
                 """);
 
-        Process process = agent("Failing.java");
+        Process process = agent(null, "Failing.java");
         String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
 
         assertThat(process.waitFor()).as(output).isEqualTo(1);
@@ -1347,7 +1347,7 @@ public class JpxTest {
                 }
                 """);
 
-        Process process = agent("Plain.java", "one", "two words");
+        Process process = agent(null, "Plain.java", "one", "two words");
         String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
 
         assertThat(process.waitFor()).as(output).isZero();
@@ -1359,14 +1359,68 @@ public class JpxTest {
     public void the_agent_reports_a_module_that_it_cannot_resolve() throws IOException, InterruptedException {
         source("Missing.java", "import module tool.absent;\nvoid main() { }\n");
 
-        Process process = agent("Missing.java");
+        Process process = agent(null, "Missing.java");
         String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
 
         assertThat(process.waitFor()).as(output).isEqualTo(1);
         assertThat(output).contains("jpx: ").contains("tool.absent").doesNotContain("FATAL ERROR");
     }
 
-    private Process agent(String... command) throws IOException {
+    @Test
+    public void the_agent_keeps_the_classes_of_any_source_file_where_asked_to() throws IOException, InterruptedException {
+        source("Plain.java", """
+                import module java.compiler;
+                void main() {
+                    IO.println("from " + getClass().getProtectionDomain().getCodeSource().getLocation()
+                            + " by " + getClass().getClassLoader().getClass().getName()
+                            + " of " + System.getProperty("jdk.launcher.sourcefile")
+                            + " with " + build.jenesis.Jpx.value());
+                }
+                """);
+        Files.writeString(Files.createDirectories(work.resolve("build/jenesis")).resolve("Jpx.java"), """
+                package build.jenesis;
+                public class Jpx { public static String value() { return "its own class"; } }
+                """);
+
+        for (int run = 0; run < 2; run++) {
+            Process process = agent("compile", "Plain.java");
+            String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+
+            assertThat(process.waitFor()).as(output).isZero();
+            assertThat(output)
+                    .as("a program finds what it finds when java runs it, and no class of the agent before its own")
+                    .contains("from " + work.resolve("Plain.java").toUri().toURL()
+                            + " by build.jenesis.JpxAgent$SourceLoader of " + work.resolve("Plain.java")
+                            + " with its own class");
+            try (Stream<Path> kept = Files.walk(storage.resolve(".jenesis/jpx/program"))) {
+                assertThat(kept.filter(file -> file.toString().endsWith(".jar"))).hasSize(1);
+            }
+        }
+    }
+
+    @Test
+    public void the_agent_leaves_what_it_cannot_compile_to_java() throws IOException, InterruptedException {
+        source("Broken.java", "void main() { absent(); }");
+
+        Process process = agent("compile", "Broken.java");
+        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+
+        assertThat(process.waitFor()).as(output).isEqualTo(1);
+        assertThat(output).containsOnlyOnce("cannot find symbol");
+    }
+
+    @Test
+    public void the_agent_refuses_an_argument_it_does_not_know() throws IOException, InterruptedException {
+        source("Plain.java", "void main() { }");
+
+        Process process = agent("keep", "Plain.java");
+        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+
+        assertThat(process.waitFor()).as(output).isEqualTo(1);
+        assertThat(output).contains("Unknown argument of the jpx agent: keep").contains("-javaagent:<jar>=compile");
+    }
+
+    private Process agent(String argument, String... command) throws IOException {
         Manifest manifest = new Manifest();
         manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
         manifest.getMainAttributes().putValue("Premain-Class", "build.jenesis.JpxAgent");
@@ -1383,7 +1437,7 @@ public class JpxTest {
         new JarOutputStream(Files.newOutputStream(agent), manifest).close();
         return new ProcessBuilder(Stream.concat(
                 Stream.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                        "-javaagent:" + agent,
+                        "-javaagent:" + agent + (argument == null ? "" : "=" + argument),
                         "-Duser.home=" + storage,
                         "-Djenesis.maven.uri=" + mavenRepoFolder.toUri(),
                         "-Djenesis.maven.local=",

@@ -375,7 +375,9 @@ public record Jpx(Path storage,
               or, for every source file, with that option in JDK_JAVA_OPTIONS. It takes
               over only where a module is missing, keeps the classes as --compile does,
               and is given no class or module path. Windows does not tell a process its
-              arguments, so that a program that takes any is run by jpx there.
+              arguments, so that a program that takes any is run by jpx there. Named as
+              -javaagent:<jar>=compile, it keeps the classes of every other source file
+              as well, and starts from them rather than compiling it for every run.
 
             Installations live in ~/.jenesis/jpx/ beside a jpx.properties descriptor
             listing paths, entry point and checksum, those of source files by what the

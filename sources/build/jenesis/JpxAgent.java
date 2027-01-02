@@ -19,11 +19,14 @@ public final class JpxAgent {
         Environment environment = new Environment(Make.ambient(Map.of()));
         Program program;
         try {
-            if (argument != null && !argument.isBlank()) {
-                throw new IllegalArgumentException("The jpx agent takes no argument, but was given: " + argument
-                        + " - name its jar alone, as -javaagent:<jar>");
-            }
-            program = resolve(environment, command.substring(command.indexOf(' ') + 1));
+            boolean compile = switch (argument == null ? "" : argument) {
+                case "" -> false;
+                case "compile" -> true;
+                default -> throw new IllegalArgumentException("Unknown argument of the jpx agent: " + argument
+                        + " - name its jar alone, as -javaagent:<jar>, or as -javaagent:<jar>=compile to keep the"
+                        + " classes of every source file");
+            };
+            program = resolve(environment, command.substring(command.indexOf(' ') + 1), compile);
         } catch (SourceProgram.CompilationException _) {
             environment.err().accept("error: compilation failed");
             System.exit(1);
@@ -38,7 +41,7 @@ public final class JpxAgent {
         }
     }
 
-    private static Program resolve(Environment environment, String launched)
+    private static Program resolve(Environment environment, String launched, boolean compile)
             throws IOException, InterruptedException, ReflectiveOperationException {
         List<String> line = List.of(ProcessHandle.current().info().arguments().orElseGet(() -> new String[0]));
         int index = 0;
@@ -56,24 +59,40 @@ public final class JpxAgent {
         List<String> missing = source.imports().stream()
                 .filter(module -> ModuleLayer.boot().findModule(module).isEmpty())
                 .toList();
-        if (missing.isEmpty() || Files.isRegularFile(source.root().resolve("module-info.java"))) {
+        if (missing.isEmpty() && !compile || Files.isRegularFile(source.root().resolve("module-info.java"))) {
             return null;
         }
         if (!known && !launched.equals(file.toString())) {
+            if (missing.isEmpty()) {
+                return null;
+            }
             throw new IllegalStateException("This system does not tell a process its arguments, so that those of "
                     + file + " cannot be told apart - run it as jpx " + launched);
         }
         for (String property : List.of("java.class.path", "jdk.module.path")) {
             if (!Set.of("", ".").contains(System.getProperty(property, ""))) {
+                if (missing.isEmpty()) {
+                    return null;
+                }
                 throw new IllegalArgumentException(file + " imports " + String.join(", ", missing)
                         + ", which the jpx agent resolves only for a program without a path of its own, but "
                         + property + " is " + System.getProperty(property)
                         + " - leave the path out and import its modules, or add every module to it");
             }
         }
-        Jpx.Installation installation = jpx.compile(jpx.install(source)
+        List<String> reported = new ArrayList<>();
+        Jpx.Installation installation = jpx.install(source)
                 .options(known ? line.subList(0, index) : List.of())
-                .err(environment.err()));
+                .err(missing.isEmpty() ? reported::add : environment.err());
+        try {
+            installation = jpx.compile(installation);
+        } catch (IllegalArgumentException | SourceProgram.CompilationException e) {
+            if (missing.isEmpty()) {
+                return null;
+            }
+            throw e;
+        }
+        reported.forEach(environment.err());
         SequencedProperties properties = installation.properties();
         String modulepath = properties.getProperty("modulepath"), classpath = properties.getProperty("classpath");
         ClassLoader loader = ClassLoader.getSystemClassLoader();
@@ -92,8 +111,10 @@ public final class JpxAgent {
                             .resolveAndBind(finder, ModuleFinder.of(), roots), loader)
                     .findLoader(roots.iterator().next());
         }
-        loader = new URLClassLoader(urls(installation.classes().toString()), loader);
-        Thread.currentThread().setContextClassLoader(loader);
+        loader = new SourceLoader(urls(installation.classes().toString()),
+                loader,
+                new CodeSource(file.toAbsolutePath().toUri().toURL(), (CodeSigner[]) null));
+        System.setProperty("jdk.launcher.sourcefile", file.toAbsolutePath().toString());
         Class<?> type = Class.forName(source.mainClass(), false, loader);
         for (Class<?>[] parameters : new Class<?>[][]{{String[].class}, {}}) {
             for (Class<?> candidate = type; candidate != null; candidate = candidate.getSuperclass()) {
@@ -109,6 +130,9 @@ public final class JpxAgent {
                 }
             }
         }
+        if (missing.isEmpty()) {
+            return null;
+        }
         throw new IllegalArgumentException(file + " declares no main method in " + type.getName()
                 + " - declare one as void main() or void main(String[])");
     }
@@ -121,11 +145,49 @@ public final class JpxAgent {
         return urls.toArray(URL[]::new);
     }
 
+    private static final class SourceLoader extends URLClassLoader {
+
+        private final CodeSource source;
+
+        private SourceLoader(URL[] urls, ClassLoader parent, CodeSource source) {
+            super(urls, parent);
+            this.source = source;
+        }
+
+        @Override
+        protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+            synchronized (getClassLoadingLock(name)) {
+                Class<?> loaded = findLoadedClass(name);
+                if (loaded != null) {
+                    return loaded;
+                }
+                return findResource(name.replace('.', '/') + ".class") == null
+                        ? super.loadClass(name, resolve)
+                        : findClass(name);
+            }
+        }
+
+        @Override
+        protected Class<?> findClass(String name) throws ClassNotFoundException {
+            URL resource = findResource(name.replace('.', '/') + ".class");
+            if (resource == null) {
+                throw new ClassNotFoundException(name);
+            }
+            try (InputStream in = resource.openStream()) {
+                byte[] bytes = in.readAllBytes();
+                return defineClass(name, bytes, 0, bytes.length, source);
+            } catch (IOException e) {
+                throw new ClassNotFoundException(name, e);
+            }
+        }
+    }
+
     private record Program(Class<?> type, Method main, List<String> arguments) {
 
         private int run() {
             int code = 0;
             Thread current = Thread.currentThread();
+            current.setContextClassLoader(type.getClassLoader());
             try {
                 main.setAccessible(true);
                 Object instance = null;

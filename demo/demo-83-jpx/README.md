@@ -311,6 +311,14 @@ does, but the program runs in the process of `java` rather than in a second one.
 in only where a source file imports a module that is missing: any other file, and any
 other use of `java`, runs as if it was not there.
 
+A file that lacks no module is therefore compiled by `java` for every run, as always. With
+`compile` as its argument, the agent keeps the classes of such a file as well and starts
+from them until it changes, which a small program gains the most from:
+
+    java -javaagent:/path/to/build.jenesis.jar=compile Hello.java
+
+What it cannot run as `java` does, a file with a class path for example, is left to `java`.
+
 Three things differ from a run by `jpx`. The agent combines what it resolves with no
 class or module path, so `-cp` and `-p` are refused. An option that the compiler needs as
 well, as `--enable-preview`, is named on the command line and not in `JDK_JAVA_OPTIONS`.
