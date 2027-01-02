@@ -50,8 +50,9 @@ public final class JpxAgent {
         }
         boolean known = index < line.size();
         int end = launched.indexOf(".java ");
-        Path file = Path.of(known ? line.get(index) : end < 0 ? launched : launched.substring(0, end + 5));
-        if (!file.toString().endsWith(".java") || !Files.isRegularFile(file)) {
+        String target = known ? line.get(index) : end < 0 ? launched : launched.substring(0, end + 5);
+        Path file = Path.of(target);
+        if (!target.endsWith(".java") || !Files.isRegularFile(file)) {
             return null;
         }
         Jpx jpx = Jpx.ofEnvironment(environment, PathPlacement.INFERRED);
@@ -62,7 +63,7 @@ public final class JpxAgent {
         if (missing.isEmpty() && !compile || Files.isRegularFile(source.root().resolve("module-info.java"))) {
             return null;
         }
-        if (!known && !launched.equals(file.toString())) {
+        if (!known && !launched.equals(target)) {
             if (missing.isEmpty()) {
                 return null;
             }
