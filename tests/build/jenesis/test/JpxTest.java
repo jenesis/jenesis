@@ -1383,7 +1383,7 @@ public class JpxTest {
                 """);
 
         for (int run = 0; run < 2; run++) {
-            Process process = agent("compile", "Plain.java");
+            Process process = agent("compile", work.resolve("Plain.java").toString());
             String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
 
             assertThat(process.waitFor()).as(output).isZero();
