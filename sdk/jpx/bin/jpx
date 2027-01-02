@@ -63,4 +63,13 @@ for TOOL_HOME in "${SDKMAN_DIR:-$HOME/.sdkman}/candidates/jpx" \
     esac
 done
 
-exec "$JAVA" ${JAVA_OPTS:-} -p "$JPX_HOME/lib" -m build.jenesis/build.jenesis.Jpx "$@"
+CACHE_OPTIONS=()
+if [ -n "${HOME:-}" ]; then
+    CACHE="$HOME/.jenesis/jpx/engine/jdk${JAVA_ROOT//[^A-Za-z0-9.]/-}.aot"
+    CACHE_OPTIONS=("-Djenesis.jpx.cache=$CACHE")
+    if [ -f "$CACHE" ]; then
+        CACHE_OPTIONS+=("-XX:AOTCache=$CACHE" "-Xlog:aot=off" "-Xlog:cds=off")
+    fi
+fi
+
+exec "$JAVA" ${CACHE_OPTIONS[@]+"${CACHE_OPTIONS[@]}"} ${JAVA_OPTS:-} -p "$JPX_HOME/lib" -m build.jenesis/build.jenesis.Jpx "$@"

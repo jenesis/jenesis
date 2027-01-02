@@ -38,7 +38,7 @@ public class MavenPomResolver implements MavenResolver {
     private final String jdk, osName, osArch, osVersion;
     private final transient Consumer<String> printing;
     private final transient Palette palette;
-    private final transient DocumentBuilderFactory factory = MavenDefaultVersionNegotiator.toDocumentBuilderFactory();
+    private transient DocumentBuilderFactory factory;
 
     public MavenPomResolver() {
         this(MavenDefaultVersionNegotiator.maven());
@@ -893,7 +893,10 @@ public class MavenPomResolver implements MavenResolver {
         Document document;
         try (inputStream) {
             DocumentBuilder builder;
-            synchronized (factory) {
+            synchronized (this) {
+                if (factory == null) {
+                    factory = MavenDefaultVersionNegotiator.toDocumentBuilderFactory();
+                }
                 builder = factory.newDocumentBuilder();
             }
             document = builder.parse(inputStream);

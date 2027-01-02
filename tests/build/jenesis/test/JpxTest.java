@@ -1284,6 +1284,39 @@ public class JpxTest {
         }
     }
 
+    @Test
+    public void creates_a_cache_of_itself_with_its_second_run() throws IOException, InterruptedException {
+        Path engine = Files.createDirectory(work.resolve("engine")), cache = engine.resolve("jdk.aot");
+
+        assertThat(engine(cache, List.of())).contains("Usage: jpx");
+        assertThat(engine.resolve("jdk.aot.properties")).content().contains("status=seen");
+        assertThat(engine(cache, List.of())).contains("Usage: jpx");
+        Instant limit = Instant.now().plusSeconds(60);
+        while (!Files.readString(engine.resolve("jdk.aot.properties")).contains("status=created")
+                && Instant.now().isBefore(limit)) {
+            Thread.sleep(100);
+        }
+
+        assertThat(cache).as("the second run has the cache created in the background").isRegularFile();
+        assertThat(engine(cache, List.of("-XX:AOTCache=" + cache, "-Xlog:class+load")))
+                .contains("build.jenesis.Jpx source: shared objects file");
+    }
+
+    private String engine(Path cache, List<String> options) throws IOException, InterruptedException {
+        List<String> command = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-Djenesis.jpx.cache=" + cache));
+        command.addAll(options);
+        command.addAll(List.of("-p",
+                Path.of(URI.create(Jpx.class.getProtectionDomain().getCodeSource().getLocation().toString())).toString(),
+                "-m",
+                "build.jenesis/build.jenesis.Jpx",
+                "--help"));
+        Process process = new ProcessBuilder(command).directory(work.toFile()).redirectErrorStream(true).start();
+        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertThat(process.waitFor()).as(output).isZero();
+        return output;
+    }
+
     private Jpx jpx() {
         return jpx(PathPlacement.INFERRED);
     }
