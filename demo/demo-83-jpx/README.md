@@ -289,6 +289,11 @@ Another JDK, another `-J` option or an edited source file trains it anew. With
 cache that only such runs use. `--hash` covers the installed jars and neither the kept
 classes nor the cache.
 
+An installed `jpx` starts from such a cache itself. Its second run on a JDK has one created
+in the background, in `~/.jenesis/jpx/engine`, and every later run is quicker for it, a
+published program as well as a source file. Another JDK or version of `jpx` has it created
+anew; `JAVA_OPTS=-Djenesis.jpx.cache=` leaves it alone.
+
 Where it resolves from
 ----------------------
 

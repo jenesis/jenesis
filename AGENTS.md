@@ -172,6 +172,13 @@ records the first run and creates the cache in a second process, so that the JVM
 program's output, and a recording that an interrupted run left is completed by the next. One run trains at a time, and
 any other runs without a cache meanwhile. A program run in a container is never trained outside of it.
 
+**The `jpx` command starts from an AOT cache of its own**, one file per folder of a JDK in `~/.jenesis/jpx/engine`, which
+the start script hands to the JVM where it exists and names as `jenesis.jpx.cache`. The JVM refuses a cache of another
+JDK or jar by itself, and quietly, so the script compares nothing; `EngineCache` does once the program ended, by what
+the `.properties` beside the cache record. The first run on a JDK and a version only records both, so that a container
+that runs `jpx` once never trains; the second starts a process that outlives it, which runs `jpx --compile` on an empty
+program in a home of its own, never the user's command. A training that failed is not repeated until either changes.
+
 The start scripts of `jpx`, `jenesis-make` and `jenesis-exec` read the version of Java in its `release` file and run
 `java -version` only where that file does not name a supported one.
 

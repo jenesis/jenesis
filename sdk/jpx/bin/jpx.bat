@@ -63,5 +63,14 @@ set "BELOW_SCOOP=!BELOW_SCOOP:*%SCOOP_APPS%=!"
 if /i not "!BELOW_SCOOP!"=="!JPX_HOME!\" set "JENESIS_TOOLCHAIN_INSTALLER=!JPX_HOME!\bin\jpx-jdk.bat"
 
 :launch
-"!JAVA!" %JAVA_OPTS% -p "!JPX_HOME!\lib" -m build.jenesis/build.jenesis.Jpx %*
+set "CACHE_OPTIONS="
+if defined JAVA_ROOT if defined USERPROFILE (
+    set "CACHE=!JAVA_ROOT:\=-!"
+    set "CACHE=!CACHE::=-!"
+    set "CACHE=!CACHE: =-!"
+    set "CACHE=%USERPROFILE%\.jenesis\jpx\engine\jdk-!CACHE!.aot"
+    set CACHE_OPTIONS="-Djenesis.jpx.cache=!CACHE!"
+    if exist "!CACHE!" set CACHE_OPTIONS=!CACHE_OPTIONS! "-XX:AOTCache=!CACHE!" -Xlog:aot=off -Xlog:cds=off
+)
+"!JAVA!" !CACHE_OPTIONS! %JAVA_OPTS% -p "!JPX_HOME!\lib" -m build.jenesis/build.jenesis.Jpx %*
 exit /b %ERRORLEVEL%

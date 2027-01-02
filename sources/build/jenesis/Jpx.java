@@ -370,7 +370,9 @@ public record Jpx(Path storage,
             Installations live in ~/.jenesis/jpx/ beside a jpx.properties descriptor
             listing paths, entry point and checksum, those of source files by what the
             program imports and pins, so that programs importing alike share one. What
-            --compile and --aot keep lives beside them, in program/ and aot/.
+            --compile and --aot keep lives beside them, in program/ and aot/, and in
+            engine/ the ahead-of-time cache that the jpx command itself starts from, which
+            its second run on a JDK has created in the background.
 
             Options:
               --modular           resolve purely over module descriptors, walking requires
@@ -422,7 +424,16 @@ public record Jpx(Path storage,
 
     public static void main(String... arguments) throws IOException, InterruptedException {
         String[] expanded = SequencedProperties.arguments(arguments).toArray(String[]::new);
-        System.exit(run(new Environment(Make.ambient(Map.of())), expanded));
+        Environment environment = new Environment(Make.ambient(Map.of()));
+        int code = run(environment, expanded);
+        Path cache = environment.path("jpx.cache", Setting.MACHINE);
+        if (cache != null) {
+            try {
+                new EngineCache(cache.toAbsolutePath()).refresh();
+            } catch (FileSystemException _) {
+            }
+        }
+        System.exit(code);
     }
 
     public static int run(Environment environment, String... arguments)
