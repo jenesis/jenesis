@@ -289,6 +289,44 @@ Another JDK, another `-J` option or an edited source file trains it anew. With
 cache that only such runs use. `--hash` covers the installed jars and neither the kept
 classes nor the cache.
 
+Running it with java
+--------------------
+
+The jar of `jpx` is a Java agent as well. With it, `java` itself runs `Students.java`,
+which it refuses otherwise, as it finds neither of the imported modules:
+
+    java -javaagent:/path/to/build.jenesis.jar Students.java ada alan
+
+    {"name":"Ada","grade":1}
+    {"name":"Alan","grade":1}
+
+An installed `jpx` keeps that jar in its `lib` folder. Name the option in
+`JDK_JAVA_OPTIONS` and every source file runs this way, with nothing else to type:
+
+    export JDK_JAVA_OPTIONS="-javaagent:/path/to/build.jenesis.jar"
+    java Students.java ada alan
+
+The agent resolves, pins and installs as `jpx` does and keeps the classes as `--compile`
+does, but the program runs in the process of `java` rather than in a second one. It steps
+in only where a source file imports a module that is missing: any other file, and any
+other use of `java`, runs as if it was not there.
+
+A file that lacks no module is therefore compiled by `java` for every run, as always. With
+`compile` as its argument, the agent keeps the classes of such a file as well and starts
+from them until it changes, which a small program gains the most from:
+
+    java -javaagent:/path/to/build.jenesis.jar=compile Hello.java
+
+What it cannot run as `java` does, a file with a class path for example, is left to `java`.
+
+Three things differ from a run by `jpx`. The agent combines what it resolves with no
+class or module path, so `-cp` and `-p` are refused. An option that the compiler needs as
+well, as `--enable-preview`, is named on the command line and not in `JDK_JAVA_OPTIONS`.
+And Windows does not tell a process its arguments, so a program that takes any is run with
+`jpx` there; the agent says so rather than guessing where one argument ends. As the option
+lets any source file that you run download what it imports, set it where you trust those
+files.
+
 Where it resolves from
 ----------------------
 

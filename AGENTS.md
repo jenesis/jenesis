@@ -172,6 +172,19 @@ records the first run and creates the cache in a second process, so that the JVM
 program's output, and a recording that an interrupted run left is completed by the next. One run trains at a time, and
 any other runs without a cache meanwhile. A program run in a container is never trained outside of it.
 
+**The jar is an agent for `java <file>.java`.** `sources/META-INF/MANIFEST.MF` names `JpxAgent` as `Premain-Class`.
+Its `premain` returns at once unless the JVM runs the JDK's source launcher, and lets that launcher run a file whose
+modules the boot layer holds. Otherwise it resolves and compiles the file as `jpx --compile` does, defines the modules
+in a layer of their own, as the boot layer is fixed by then, runs `main` and ends the JVM as `java` would, once no
+thread but daemons runs, so that the launcher never sees the file. It reads the program's arguments from
+`ProcessHandle` and trusts them only where they match `sun.java.command`; where they do not, as on Windows, a program
+with arguments is refused rather than split at a guess. It takes no `Instrumentation`, so that the module requires no
+`java.instrument`, and refuses a class or module path, which the JDK's launcher alone knows how to read. With the
+argument `compile` it keeps and runs the classes of every source file, for speed alone: whatever it could not run
+exactly as `java` does, it leaves to `java` there instead of refusing it. Its `SourceLoader` names the source file as
+the code source and looks into the program's classes first, as the JDK's launcher does, since the agent's jar lies on
+the class path and would hand a vendored `Make.java` the agent's engine otherwise.
+
 The start scripts of `jpx`, `jenesis-make` and `jenesis-exec` read the version of Java in its `release` file and run
 `java -version` only where that file does not name a supported one.
 

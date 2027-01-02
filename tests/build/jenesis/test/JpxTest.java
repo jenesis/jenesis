@@ -1284,6 +1284,167 @@ public class JpxTest {
         }
     }
 
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Windows does not tell a process its arguments")
+    public void the_agent_resolves_what_a_source_file_run_by_java_imports() throws IOException, InterruptedException {
+        addMavenTool();
+        addDiscoveryPom(null);
+        addLibraryDiscoveryPom();
+        source("Agent.java", """
+                import module tool.lib;
+                void main(String[] arguments) {
+                    IO.println(String.join("|", arguments) + " " + Lib.class.getModule() + " " + ProcessHandle.current().pid());
+                    System.exit(3);
+                }
+                """);
+
+        Process process = agent(null, "Agent.java", "one", "two words");
+        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+
+        assertThat(process.waitFor()).as(output).isEqualTo(3);
+        assertThat(output)
+                .as("the program runs in the process of java itself")
+                .contains("one|two words module tool.lib " + process.pid());
+    }
+
+    @Test
+    public void the_agent_ends_as_java_does() throws IOException, InterruptedException {
+        addMavenTool();
+        addDiscoveryPom(null);
+        addLibraryDiscoveryPom();
+        source("Failing.java", """
+                import module tool.lib;
+                void main() {
+                    new Thread(() -> {
+                        LockSupport.parkNanos(500_000_000);
+                        IO.println("then " + Lib.value());
+                    }).start();
+                    throw new IllegalStateException("failed first");
+                }
+                """);
+
+        Process process = agent(null, "Failing.java");
+        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+
+        assertThat(process.waitFor()).as(output).isEqualTo(1);
+        assertThat(output)
+                .contains("Exception in thread \"main\" java.lang.IllegalStateException: failed first")
+                .as("a thread that is no daemon is waited for")
+                .contains("then from-lib")
+                .as("no frame names how the program was started")
+                .doesNotContain("JpxAgent");
+    }
+
+    @Test
+    public void the_agent_leaves_a_source_file_that_lacks_no_module_to_java() throws IOException, InterruptedException {
+        source("Plain.java", """
+                void main(String[] arguments) {
+                    IO.println(String.join("|", arguments) + " by " + StackWalker.getInstance(
+                            StackWalker.Option.SHOW_REFLECT_FRAMES).walk(frames -> frames
+                                    .map(StackWalker.StackFrame::getClassName)
+                                    .filter(name -> name.endsWith("SourceLauncher"))
+                                    .count()));
+                }
+                """);
+
+        Process process = agent(null, "Plain.java", "one", "two words");
+        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+
+        assertThat(process.waitFor()).as(output).isZero();
+        assertThat(output).contains("one|two words by ").doesNotContain("by 0");
+        assertThat(storage.resolve(".jenesis/jpx/source")).doesNotExist();
+    }
+
+    @Test
+    public void the_agent_reports_a_module_that_it_cannot_resolve() throws IOException, InterruptedException {
+        source("Missing.java", "import module tool.absent;\nvoid main() { }\n");
+
+        Process process = agent(null, "Missing.java");
+        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+
+        assertThat(process.waitFor()).as(output).isEqualTo(1);
+        assertThat(output).contains("jpx: ").contains("tool.absent").doesNotContain("FATAL ERROR");
+    }
+
+    @Test
+    public void the_agent_keeps_the_classes_of_any_source_file_where_asked_to() throws IOException, InterruptedException {
+        source("Plain.java", """
+                import module java.compiler;
+                void main() {
+                    IO.println("from " + getClass().getProtectionDomain().getCodeSource().getLocation()
+                            + " by " + getClass().getClassLoader().getClass().getName()
+                            + " of " + System.getProperty("jdk.launcher.sourcefile")
+                            + " with " + build.jenesis.Jpx.value());
+                }
+                """);
+        Files.writeString(Files.createDirectories(work.resolve("build/jenesis")).resolve("Jpx.java"), """
+                package build.jenesis;
+                public class Jpx { public static String value() { return "its own class"; } }
+                """);
+
+        for (int run = 0; run < 2; run++) {
+            Process process = agent("compile", work.resolve("Plain.java").toString());
+            String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+
+            assertThat(process.waitFor()).as(output).isZero();
+            assertThat(output)
+                    .as("a program finds what it finds when java runs it, and no class of the agent before its own")
+                    .contains("from " + work.resolve("Plain.java").toUri().toURL()
+                            + " by build.jenesis.JpxAgent$SourceLoader of " + work.resolve("Plain.java")
+                            + " with its own class");
+            try (Stream<Path> kept = Files.walk(storage.resolve(".jenesis/jpx/program"))) {
+                assertThat(kept.filter(file -> file.toString().endsWith(".jar"))).hasSize(1);
+            }
+        }
+    }
+
+    @Test
+    public void the_agent_leaves_what_it_cannot_compile_to_java() throws IOException, InterruptedException {
+        source("Broken.java", "void main() { absent(); }");
+
+        Process process = agent("compile", "Broken.java");
+        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+
+        assertThat(process.waitFor()).as(output).isEqualTo(1);
+        assertThat(output).containsOnlyOnce("cannot find symbol");
+    }
+
+    @Test
+    public void the_agent_refuses_an_argument_it_does_not_know() throws IOException, InterruptedException {
+        source("Plain.java", "void main() { }");
+
+        Process process = agent("keep", "Plain.java");
+        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+
+        assertThat(process.waitFor()).as(output).isEqualTo(1);
+        assertThat(output).contains("Unknown argument of the jpx agent: keep").contains("-javaagent:<jar>=compile");
+    }
+
+    private Process agent(String argument, String... command) throws IOException {
+        Manifest manifest = new Manifest();
+        manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
+        manifest.getMainAttributes().putValue("Premain-Class", "build.jenesis.JpxAgent");
+        manifest.getMainAttributes().put(Attributes.Name.CLASS_PATH,
+                Jpx.class.getProtectionDomain().getCodeSource().getLocation().toString());
+        for (String module : List.of("tool.main", "tool.lib")) {
+            Path pom = jenesisRepoFolder.resolve(module).resolve(module + ".pom");
+            if (Files.exists(pom)) {
+                Files.copy(pom, Files.createDirectories(jenesisRepoFolder.resolve("artifact").resolve(module))
+                        .resolve(module + ".pom"));
+            }
+        }
+        Path agent = work.resolve("agent.jar");
+        new JarOutputStream(Files.newOutputStream(agent), manifest).close();
+        return new ProcessBuilder(Stream.concat(
+                Stream.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                        "-javaagent:" + agent + (argument == null ? "" : "=" + argument),
+                        "-Duser.home=" + storage,
+                        "-Djenesis.maven.uri=" + mavenRepoFolder.toUri(),
+                        "-Djenesis.maven.local=",
+                        "-Djenesis.module.uri=" + jenesisRepoFolder.toUri()),
+                Stream.of(command)).toList()).directory(work.toFile()).redirectErrorStream(true).start();
+    }
+
     private Jpx jpx() {
         return jpx(PathPlacement.INFERRED);
     }
