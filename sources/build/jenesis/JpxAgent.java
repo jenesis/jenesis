@@ -1,0 +1,165 @@
+package build.jenesis;
+
+import module java.base;
+import build.jenesis.module.SourceInfo;
+import build.jenesis.module.SourceInfoParser;
+
+public final class JpxAgent {
+
+    private static final String LAUNCHER = "jdk.compiler/com.sun.tools.javac.launcher.";
+
+    private JpxAgent() {
+    }
+
+    public static void premain(String argument) {
+        String command = System.getProperty("sun.java.command", "");
+        if (!command.startsWith(LAUNCHER) || command.indexOf(' ') < 0) {
+            return;
+        }
+        Environment environment = new Environment(Make.ambient(Map.of()));
+        Program program;
+        try {
+            if (argument != null && !argument.isBlank()) {
+                throw new IllegalArgumentException("The jpx agent takes no argument, but was given: " + argument
+                        + " - name its jar alone, as -javaagent:<jar>");
+            }
+            program = resolve(environment, command.substring(command.indexOf(' ') + 1));
+        } catch (SourceProgram.CompilationException _) {
+            environment.err().accept("error: compilation failed");
+            System.exit(1);
+            return;
+        } catch (InterruptedException | ReflectiveOperationException | IOException | RuntimeException e) {
+            environment.err().accept("jpx: " + (e.getMessage() == null ? e : e.getMessage()));
+            System.exit(1);
+            return;
+        }
+        if (program != null) {
+            System.exit(program.run());
+        }
+    }
+
+    private static Program resolve(Environment environment, String launched)
+            throws IOException, InterruptedException, ReflectiveOperationException {
+        List<String> line = List.of(ProcessHandle.current().info().arguments().orElseGet(() -> new String[0]));
+        int index = 0;
+        while (index < line.size() && !String.join(" ", line.subList(index, line.size())).equals(launched)) {
+            index++;
+        }
+        boolean known = index < line.size();
+        int end = launched.indexOf(".java ");
+        Path file = Path.of(known ? line.get(index) : end < 0 ? launched : launched.substring(0, end + 5));
+        if (!file.toString().endsWith(".java") || !Files.isRegularFile(file)) {
+            return null;
+        }
+        Jpx jpx = Jpx.ofEnvironment(environment, PathPlacement.INFERRED);
+        SourceInfo source = jpx.identify(new SourceInfoParser(Platform.ofEnvironment(environment)), file);
+        List<String> missing = source.imports().stream()
+                .filter(module -> ModuleLayer.boot().findModule(module).isEmpty())
+                .toList();
+        if (missing.isEmpty() || Files.isRegularFile(source.root().resolve("module-info.java"))) {
+            return null;
+        }
+        if (!known && !launched.equals(file.toString())) {
+            throw new IllegalStateException("This system does not tell a process its arguments, so that those of "
+                    + file + " cannot be told apart - run it as jpx " + launched);
+        }
+        for (String property : List.of("java.class.path", "jdk.module.path")) {
+            if (!Set.of("", ".").contains(System.getProperty(property, ""))) {
+                throw new IllegalArgumentException(file + " imports " + String.join(", ", missing)
+                        + ", which the jpx agent resolves only for a program without a path of its own, but "
+                        + property + " is " + System.getProperty(property)
+                        + " - leave the path out and import its modules, or add every module to it");
+            }
+        }
+        Jpx.Installation installation = jpx.compile(jpx.install(source)
+                .options(known ? line.subList(0, index) : List.of())
+                .err(environment.err()));
+        SequencedProperties properties = installation.properties();
+        String modulepath = properties.getProperty("modulepath"), classpath = properties.getProperty("classpath");
+        ClassLoader loader = ClassLoader.getSystemClassLoader();
+        if (classpath != null) {
+            loader = new URLClassLoader(urls(installation.join(classpath)), loader);
+        }
+        if (modulepath != null) {
+            ModuleFinder finder = ModuleFinder.of(Arrays.stream(installation.join(modulepath).split(File.pathSeparator))
+                    .map(Path::of)
+                    .toArray(Path[]::new));
+            Set<String> roots = finder.findAll().stream()
+                    .map(reference -> reference.descriptor().name())
+                    .collect(Collectors.toSet());
+            loader = ModuleLayer.boot()
+                    .defineModulesWithOneLoader(ModuleLayer.boot().configuration()
+                            .resolveAndBind(finder, ModuleFinder.of(), roots), loader)
+                    .findLoader(roots.iterator().next());
+        }
+        loader = new URLClassLoader(urls(installation.classes().toString()), loader);
+        Thread.currentThread().setContextClassLoader(loader);
+        Class<?> type = Class.forName(source.mainClass(), false, loader);
+        for (Class<?>[] parameters : new Class<?>[][]{{String[].class}, {}}) {
+            for (Class<?> candidate = type; candidate != null; candidate = candidate.getSuperclass()) {
+                for (Method method : candidate.getDeclaredMethods()) {
+                    if (method.getName().equals("main")
+                            && method.getReturnType() == void.class
+                            && !Modifier.isPrivate(method.getModifiers())
+                            && Arrays.equals(method.getParameterTypes(), parameters)) {
+                        return new Program(type,
+                                method,
+                                known ? line.subList(index + 1, line.size()) : List.of());
+                    }
+                }
+            }
+        }
+        throw new IllegalArgumentException(file + " declares no main method in " + type.getName()
+                + " - declare one as void main() or void main(String[])");
+    }
+
+    private static URL[] urls(String path) throws MalformedURLException {
+        List<URL> urls = new ArrayList<>();
+        for (String file : path.split(File.pathSeparator)) {
+            urls.add(Path.of(file).toUri().toURL());
+        }
+        return urls.toArray(URL[]::new);
+    }
+
+    private record Program(Class<?> type, Method main, List<String> arguments) {
+
+        private int run() {
+            int code = 0;
+            Thread current = Thread.currentThread();
+            try {
+                main.setAccessible(true);
+                Object instance = null;
+                if (!Modifier.isStatic(main.getModifiers())) {
+                    Constructor<?> constructor = type.getDeclaredConstructor();
+                    constructor.setAccessible(true);
+                    instance = constructor.newInstance();
+                }
+                main.invoke(instance, main.getParameterCount() == 0
+                        ? new Object[0]
+                        : new Object[]{arguments.toArray(String[]::new)});
+            } catch (Throwable e) {
+                Throwable thrown = e instanceof InvocationTargetException ? e.getCause() : e;
+                List<StackTraceElement> trace = List.of(thrown.getStackTrace());
+                int last = trace.size();
+                while (last > 0 && !trace.get(last - 1).getClassName().equals(main.getDeclaringClass().getName())) {
+                    last--;
+                }
+                if (last > 0) {
+                    thrown.setStackTrace(trace.subList(0, last).toArray(StackTraceElement[]::new));
+                }
+                current.getUncaughtExceptionHandler().uncaughtException(current, thrown);
+                code = 1;
+            }
+            try {
+                for (Optional<Thread> running; (running = Thread.getAllStackTraces().keySet().stream()
+                        .filter(thread -> thread != current && !thread.isDaemon())
+                        .findFirst()).isPresent(); ) {
+                    running.get().join();
+                }
+            } catch (InterruptedException _) {
+                current.interrupt();
+            }
+            return code;
+        }
+    }
+}

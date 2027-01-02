@@ -367,6 +367,16 @@ public record Jpx(Path storage,
 
               and the versions resolved first are kept for a program that pins none.
 
+              The jar of jpx is a Java agent as well, with which java itself resolves the
+              modules a source file imports and runs it in its own process:
+
+                java -javaagent:<jar> <file>.java [argument...]
+
+              or, for every source file, with that option in JDK_JAVA_OPTIONS. It takes
+              over only where a module is missing, keeps the classes as --compile does,
+              and is given no class or module path. Windows does not tell a process its
+              arguments, so that a program that takes any is run by jpx there.
+
             Installations live in ~/.jenesis/jpx/ beside a jpx.properties descriptor
             listing paths, entry point and checksum, those of source files by what the
             program imports and pins, so that programs importing alike share one. What

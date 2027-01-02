@@ -2705,7 +2705,9 @@ public record Project(
 
                     To run a released program, or a single source file over the modules it imports,
                     without a project: java build/jenesis/Jpx.java <module> or <file>.java, which an
-                    installed jpx runs as well; --help lists its options.
+                    installed jpx runs as well; --help lists its options. Its jar is a Java
+                    agent too: java -javaagent:<jar> <file>.java resolves the same modules within
+                    the process of java.
 
                     To run a build, or a published program, inside your own JVM rather than as a
                     process of its own, the same three commands are java.util.spi.ToolProvider
