@@ -232,8 +232,8 @@ public record Jpx(Path storage,
             command.addAll(options);
             command.add("--hash=" + checksum);
             if (source != null) {
-                List<String> unpinned = new ArrayList<>();
-                for (String module : properties.entries("modules")) {
+                List<String> modules = properties.entries("modules"), unpinned = new ArrayList<>();
+                for (String module : modules == null ? List.<String>of() : modules) {
                     int at = module.indexOf('@');
                     String pin = source.versions().getOrDefault("module/" + module.substring(0, at), "").split(" ")[0];
                     if (pin.isEmpty() || pin.startsWith(":") && pin.indexOf(':', 1) < 0) {

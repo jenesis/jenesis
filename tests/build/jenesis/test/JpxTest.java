@@ -960,6 +960,18 @@ public class JpxTest {
     }
 
     @Test
+    public void pinned_command_of_a_source_file_without_modules_names_the_file() throws IOException {
+        SourceInfo source = source("Plain.java", "void main() { }\n");
+
+        Jpx.Installation installation = jpx().install(source);
+
+        String checksum = installation.properties().getProperty("checksum");
+        assertThat(installation.pinned(List.of("run")))
+                .containsExactly("jpx", "--hash=" + checksum, source.file().toString(), "run");
+        assertThat(installation.verify(checksum)).isSameAs(installation);
+    }
+
+    @Test
     public void pinned_command_of_a_source_file_names_the_pins_it_lacks() throws IOException {
         addMavenTool();
         addDiscoveryPom(null);
